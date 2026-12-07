@@ -4,6 +4,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { AuthService } from '../../core/api/auth.service';
 import { describeError } from '../../core/api/describe-error';
+import { BadgeComponent } from '../../shared/ui/badge.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 /** The API's own sentence when it sent one ("The current password is not correct"). */
 export function apiMessage(error: unknown): string {
@@ -29,20 +31,18 @@ const passwordsMatch = (group: AbstractControl): ValidationErrors | null => {
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, BadgeComponent, PageHeaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="animate-in space-y-6">
-      <div>
-        <p class="eyebrow mb-2">Your account</p>
-        <h1 class="font-display text-3xl font-bold tracking-[-0.04em] text-[var(--ink)]">Account</h1>
-        <p class="mt-1 text-sm text-[var(--ink-muted)]">
+      <app-page-header eyebrow="Your account" title="Account">
+        <p slot="subtitle" class="mt-1 text-sm text-[var(--ink-muted)]">
           Signed in as <strong class="text-[var(--ink)]">{{ auth.user()?.email }}</strong>
           @if (auth.isStaff()) {
-            <span class="ml-1 rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-[var(--brand-dark)]">Staff</span>
+            <app-badge variant="success" class="ml-1">Staff</app-badge>
           }
         </p>
-      </div>
+      </app-page-header>
 
       <div class="grid gap-6 lg:grid-cols-2">
         <form class="surface-card space-y-4 p-6" [formGroup]="emailForm" (ngSubmit)="submitEmail()" data-testid="email-form">
