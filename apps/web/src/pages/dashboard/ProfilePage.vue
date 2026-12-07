@@ -11,16 +11,10 @@ import ConfirmModal from '@/components/common/ConfirmModal.vue'
 import AppToggle from '@/components/common/AppToggle.vue'
 
 const { t, locale } = useI18n()
-const { user, updateProfile, initials } = useAuth()
-const { readPrefs, writePrefs, clearDemoData } = useBookingStore()
+const { user, initials } = useAuth()
+const { readPrefs, writePrefs, resetLocalData } = useBookingStore()
 const { isDark, toggleTheme } = useTheme()
 const toast = useToast()
-
-const form = ref({
-  name: user.value?.name ?? '',
-  email: user.value?.email ?? '',
-  phone: user.value?.phone ?? '',
-})
 
 const prefs = ref(readPrefs())
 const resetOpen = ref(false)
@@ -52,19 +46,12 @@ const toggleLanguage = () => {
   setLocale(next)
 }
 
-const save = () => {
-  updateProfile({
-    name: form.value.name.trim(),
-    email: form.value.email.trim().toLowerCase(),
-    phone: form.value.phone.trim(),
-  })
-  toast.success(t('dashboard.profile.savedToast'))
-}
-
 const resetData = () => {
-  clearDemoData()
+  resetLocalData()
+  // The toggles read from the ref, so they have to pick the defaults back up.
+  prefs.value = readPrefs()
   resetOpen.value = false
-  toast.success(t('dashboard.profile.clearedToast'))
+  toast.success(t('dashboard.profile.resetToast'))
 }
 </script>
 
@@ -91,23 +78,21 @@ const resetData = () => {
         <h2 class="mt-5 flex items-center gap-2 text-caption font-bold uppercase tracking-[0.18em] text-muted-foreground">
           <UserRound :size="14" class="text-accent" /> {{ t('dashboard.profile.personalInfo') }}
         </h2>
-        <form class="mt-4 grid gap-4" @submit.prevent="save">
+        <div class="mt-4 grid gap-4">
           <div>
             <label for="profile-name" class="text-caption font-bold uppercase text-muted-foreground">{{ t('dashboard.profile.name') }}</label>
-            <input id="profile-name" v-model="form.name" type="text" autocomplete="name" class="app-field mt-1.5" />
+            <input id="profile-name" :value="user?.name ?? ''" type="text" class="app-field mt-1.5" readonly disabled />
           </div>
           <div>
             <label for="profile-email" class="text-caption font-bold uppercase text-muted-foreground">{{ t('dashboard.profile.email') }}</label>
-            <input id="profile-email" v-model="form.email" type="email" autocomplete="email" class="app-field mt-1.5" dir="ltr" />
+            <input id="profile-email" :value="user?.email ?? ''" type="email" class="app-field mt-1.5" dir="ltr" readonly disabled />
           </div>
           <div>
             <label for="profile-phone" class="text-caption font-bold uppercase text-muted-foreground">{{ t('dashboard.profile.phone') }}</label>
-            <input id="profile-phone" v-model="form.phone" type="tel" autocomplete="tel" class="app-field mt-1.5" dir="ltr" />
+            <input id="profile-phone" :value="user?.phone ?? ''" type="tel" class="app-field mt-1.5" dir="ltr" readonly disabled />
           </div>
-          <button type="submit" class="mt-1 inline-flex h-13 w-fit items-center rounded-2xl bg-primary px-7 text-xs font-bold uppercase tracking-[0.14em] text-primary-foreground transition hover:-translate-y-0.5">
-            {{ t('dashboard.profile.save') }}
-          </button>
-        </form>
+          <p class="text-[11px] leading-4 text-muted-foreground">{{ t('dashboard.profile.readOnlyNote') }}</p>
+        </div>
       </section>
 
       <div class="space-y-6">
@@ -148,10 +133,10 @@ const resetData = () => {
         <!-- Danger zone -->
         <section class="rounded-2xl border border-rose-500/25 bg-rose-500/5 p-5 sm:p-6">
           <h2 class="text-caption font-bold uppercase tracking-[0.18em] text-rose-500/90">{{ t('dashboard.profile.dangerZone') }}</h2>
-          <p class="mt-2 text-sm font-bold">{{ t('dashboard.profile.clearDemoData') }}</p>
-          <p class="mt-1 text-[11px] leading-4 text-muted-foreground">{{ t('dashboard.profile.clearDemoDataSub') }}</p>
+          <p class="mt-2 text-sm font-bold">{{ t('dashboard.profile.resetLocalData') }}</p>
+          <p class="mt-1 text-[11px] leading-4 text-muted-foreground">{{ t('dashboard.profile.resetLocalDataSub') }}</p>
           <button class="mt-4 flex h-12 items-center gap-2 rounded-2xl border border-rose-500/40 bg-rose-500/10 px-5 text-xs font-bold uppercase tracking-[0.12em] text-rose-500 transition hover:-translate-y-0.5 hover:bg-rose-500/20" @click="resetOpen = true">
-            <RotateCcw :size="16" /> {{ t('dashboard.profile.clearDemoData') }}
+            <RotateCcw :size="16" /> {{ t('dashboard.profile.resetLocalData') }}
           </button>
         </section>
       </div>
@@ -159,10 +144,10 @@ const resetData = () => {
 
     <ConfirmModal
       :open="resetOpen"
-      :title="t('dashboard.profile.clearConfirmTitle')"
-      :body="t('dashboard.profile.clearConfirmBody')"
-      :confirm-label="t('dashboard.profile.clearConfirmLabel')"
-      :cancel-label="t('dashboard.profile.clearKeep')"
+      :title="t('dashboard.profile.resetConfirmTitle')"
+      :body="t('dashboard.profile.resetConfirmBody')"
+      :confirm-label="t('dashboard.profile.resetConfirmLabel')"
+      :cancel-label="t('dashboard.profile.resetKeep')"
       @confirm="resetData"
       @cancel="resetOpen = false"
     />

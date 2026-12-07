@@ -5,12 +5,15 @@ import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import DashboardLayout from '@/layouts/DashboardLayout.vue'
 import ToastHost from '@/components/common/ToastHost.vue'
 import { useI18n } from 'vue-i18n'
+import router from '@/router'
 import { ensureCatalogLoaded } from '@/features/catalog/catalog.store'
+import { useAuth } from '@/features/auth/useAuth'
 
 const hasError = ref(false)
 const reloadPage = () => window.location.reload()
 const { t, locale } = useI18n()
 const route = useRoute()
+const { isAuthenticated, refreshSession } = useAuth()
 
 const isDashboard = computed(() => route.meta.layout === 'dashboard')
 
@@ -18,7 +21,23 @@ const isDashboard = computed(() => route.meta.layout === 'dashboard')
 // per session serves every page, and each page shows its own loading/error state.
 onMounted(() => {
   void ensureCatalogLoaded()
+  // Checks the stored token once per load: an expired one signs the guest out
+  // here instead of failing later inside a booking request.
+  void refreshSession()
 })
+
+// A session that ends while the guest sits on a protected page (an expired
+// token, or signing out) sends them home to sign in again.
+watch(
+  [isAuthenticated, () => route.meta.requiresAuth],
+  ([signedIn, requiresAuth]) => {
+    if (requiresAuth && !signedIn) {
+      window.sessionStorage.setItem('duset-open-auth', '1')
+      window.sessionStorage.setItem('duset-return-to', route.fullPath)
+      void router.replace({ path: '/', query: { auth: 'required' } })
+    }
+  },
+)
 
 // Keep the tab title/description in sync when the language is toggled without a navigation.
 watch(locale, () => {

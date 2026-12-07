@@ -117,7 +117,7 @@ apps/web/
 - `Room`, `Booking`, `Guest`, `AuthUser` mirror what the website stores today; the DTO types cover auth
   (login, register), rooms (list, detail) and bookings (create, list, cancel).
 - Keep it in sync with `apps/web/src/features/*/types.ts`: change the website type and the shared contract together.
-- Do not import `@duset/shared` from `apps/web/src` yet — the website is unchanged on purpose in this restructure.
+- `apps/web/src` imports its API contracts (auth user, bookings) from `@duset/shared`; keep the website types and the shared contract in sync.
 
 ## Brand & Content Rules
 

@@ -1,8 +1,10 @@
 import { ref } from 'vue'
-import { rateFor, nightsBetween, priceBreakdown, PROMO_CODES } from './data/pricing'
-import type { Booking, PaymentCard } from './types'
+import type { Booking, CreateBookingRequest, PaymentCard } from '@duset/shared'
+import { ApiError } from '@/services/api/client'
+import * as bookingsApi from '@/services/api/bookings'
+import { useAuth, onSessionEnd } from '@/features/auth/useAuth'
+import { nightsBetween, rateFor, PROMO_CODES } from './data/pricing'
 
-const BOOKINGS_KEY = 'duset-bookings'
 const PAYMENTS_KEY = 'duset-payments'
 const PREFS_KEY = 'duset-prefs'
 
@@ -23,50 +25,7 @@ const write = (key: string, value: unknown) => {
   }
 }
 
-const iso = (date: Date) => date.toISOString().slice(0, 10)
-const daysFromNow = (days: number) => iso(new Date(Date.now() + days * 86_400_000))
-
-const seedBookings = (): Booking[] => {
-  const mk = (
-    roomId: string,
-    checkIn: string,
-    nights: number,
-    adults: number,
-    children: number,
-    offsetDays: number,
-  ): Booking => {
-    const checkOut = iso(new Date(new Date(checkIn).getTime() + nights * 86_400_000))
-    const promo = null
-    const price = priceBreakdown(roomId, checkIn, checkOut, promo ?? undefined)
-    return {
-      id: `DUS-DEMO-${String(offsetDays).padStart(4, '0')}`,
-      roomId,
-      checkIn,
-      checkOut,
-      adults,
-      children,
-      guestName: 'Demo Guest',
-      email: 'demo@duset.com',
-      phone: '00966500000000',
-      arrivalTime: '14:00',
-      requests: '',
-      promo,
-      nights: price.nights,
-      ratePerNight: price.ratePerNight,
-      subtotal: price.subtotal,
-      discount: price.discount,
-      vat: price.vat,
-      total: price.total,
-      status: 'confirmed',
-      createdAt: Date.now() - offsetDays * 86_400_000,
-    }
-  }
-  return [
-    mk('deluxe-room', daysFromNow(21), 2, 2, 0, 300),
-    mk('one-bed-room-apartment', daysFromNow(-62), 3, 2, 1, 512),
-    mk('deluxe-two-bed-room', daysFromNow(-158), 4, 4, 2, 735),
-  ]
-}
+export type BookingsStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 const seedCards = (): PaymentCard[] => [
   {
@@ -80,62 +39,165 @@ const seedCards = (): PaymentCard[] => [
   },
 ]
 
-const bookings = ref<Booking[]>(read<Booking[]>(BOOKINGS_KEY) ?? seedBookings())
+/**
+ * Reservations live on the API (apps/api), not in this browser: the API prices
+ * every stay, generates the DUS-XXXXXX reference and keeps the record. Payment
+ * cards and notification preferences are still local, because the API has no
+ * routes for them yet.
+ */
+const bookings = ref<Booking[]>([])
+const status = ref<BookingsStatus>('idle')
+const error = ref('')
+/** Email of the account these reservations belong to; null while the list is empty. */
+const owner = ref<string | null>(null)
 const cards = ref<PaymentCard[]>(read<PaymentCard[]>(PAYMENTS_KEY) ?? seedCards())
 
-const persist = () => {
-  write(BOOKINGS_KEY, bookings.value)
-  write(PAYMENTS_KEY, cards.value)
+/** Drops everything the previous account's session left in memory. */
+const clearCache = () => {
+  bookings.value = []
+  status.value = 'idle'
+  error.value = ''
+  owner.value = null
 }
 
-const generateReference = () => {
-  const random = Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X')
-  const stamp = Date.now().toString(36).slice(-4).toUpperCase()
-  return `DUS-${stamp}${random}`
+// The cache holds one account's reservations, so a sign-out (or a sign-in as
+// someone else) must not leave them on screen for the next person.
+onSessionEnd(clearCache)
+
+const currentOwner = (): string | null => {
+  const { user } = useAuth()
+  return user.value?.email?.toLowerCase() ?? null
 }
+
+const persistCards = () => write(PAYMENTS_KEY, cards.value)
+
+const describe = (cause: unknown, fallback: string) =>
+  cause instanceof ApiError ? cause.message : fallback
 
 export const promoCodes = Object.keys(PROMO_CODES)
 
 export const useBookingStore = () => {
-  const createBooking = (input: {
-    roomId: string
-    checkIn: string
-    checkOut: string
-    adults: number
-    children: number
-    guestName: string
-    email: string
-    phone: string
-    arrivalTime: string
-    requests: string
-    promo: string | null
-  }): Booking => {
-    const price = priceBreakdown(input.roomId, input.checkIn, input.checkOut, input.promo ?? '')
-    const booking: Booking = {
-      id: generateReference(),
-      ...input,
-      nights: price.nights,
-      ratePerNight: price.ratePerNight,
-      subtotal: price.subtotal,
-      discount: price.discount,
-      vat: price.vat,
-      total: price.total,
-      status: 'confirmed',
-      createdAt: Date.now(),
+  const auth = useAuth()
+
+  const requireToken = (): string => {
+    const token = auth.token.value
+    if (!token) throw new ApiError('Sign in to manage your bookings', 401)
+    return token
+  }
+
+  /**
+   * True when what is in memory belongs to the signed-in account. When another
+   * account's reservations are still there, they are dropped first: a shared
+   * browser must never show the previous guest's stays.
+   */
+  const ownsCache = () => {
+    const key = currentOwner()
+    if (!key) return false
+    if (owner.value !== key) {
+      clearCache()
+      owner.value = key
+      return false
     }
-    bookings.value = [booking, ...bookings.value]
-    persist()
+    return true
+  }
+
+  /** The API refused the token, so end the session instead of showing its error. */
+  const endedSession = (cause: unknown): boolean => {
+    if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403)) {
+      auth.signOut()
+      return true
+    }
+    return false
+  }
+
+  /** Loads the signed-in guest's reservations. Safe to call from every page. */
+  const load = async (force = false): Promise<void> => {
+    const token = auth.token.value
+    if (!token) {
+      clearCache()
+      return
+    }
+    const owns = ownsCache()
+    if (status.value === 'loading') return
+    if (!force && owns && status.value === 'ready') return
+    status.value = 'loading'
+    error.value = ''
+    try {
+      const list = await bookingsApi.listBookings(token)
+      // The session changed while the list was in flight; the answer is not ours.
+      if (auth.token.value !== token) return
+      // A cancellation the guest just made is newer than a list reply that was
+      // already in flight: cancellation is final, so it wins over 'confirmed'.
+      bookings.value = list.map((item) => {
+        const local = bookings.value.find((booking) => booking.id === item.id)
+        return local?.status === 'cancelled' && item.status !== 'cancelled' ? local : item
+      })
+      owner.value = currentOwner()
+      status.value = 'ready'
+    } catch (cause) {
+      if (auth.token.value !== token) return
+      if (endedSession(cause)) return
+      error.value = describe(cause, 'Could not load your bookings')
+      status.value = 'error'
+    }
+  }
+
+  const refresh = () => load(true)
+
+  const createBooking = async (input: CreateBookingRequest): Promise<Booking> => {
+    const token = requireToken()
+    const booking = await bookingsApi.createBooking(input, token)
+    // A reply to a session that has already ended must not land in the cache
+    // the next guest is filling.
+    if (auth.token.value !== token) return booking
+    ownsCache()
+    bookings.value = [booking, ...bookings.value.filter((item) => item.id !== booking.id)]
+    owner.value = currentOwner()
+    // A list that was never fetched would show this one stay as the whole
+    // history, so ask the API for the guest's real list.
+    if (status.value !== 'ready') await load(true)
     return booking
   }
 
-  const cancelBooking = (id: string) => {
-    bookings.value = bookings.value.map((booking) =>
-      booking.id === id ? { ...booking, status: 'cancelled' as const } : booking,
-    )
-    persist()
+  const cancelBooking = async (id: string): Promise<Booking> => {
+    const token = requireToken()
+    let updated: Booking
+    try {
+      updated = await bookingsApi.cancelBooking(id, token)
+    } catch (cause) {
+      endedSession(cause)
+      throw cause
+    }
+    if (auth.token.value !== token) return updated
+    ownsCache()
+    bookings.value = bookings.value.map((booking) => (booking.id === id ? updated : booking))
+    return updated
   }
 
-  const getBooking = (id: string) => bookings.value.find((booking) => booking.id === id)
+  /** Fetches one reservation the list may not have (a fresh page load). */
+  const loadBooking = async (id: string): Promise<Booking | null> => {
+    // Without a session there is nothing to show, cached or not.
+    const token = auth.token.value
+    if (!token) return null
+    ownsCache()
+    const cached = bookings.value.find((booking) => booking.id === id)
+    if (cached) return cached
+    try {
+      const booking = await bookingsApi.fetchBooking(id, token)
+      if (auth.token.value !== token) return null
+      bookings.value = [booking, ...bookings.value.filter((item) => item.id !== booking.id)]
+      return booking
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 404) return null
+      if (endedSession(cause)) return null
+      throw cause
+    }
+  }
+
+  const getBooking = (id: string) => {
+    const key = currentOwner()
+    return key && owner.value === key ? bookings.value.find((booking) => booking.id === id) : undefined
+  }
 
   const upcomingBookings = () =>
     bookings.value
@@ -150,16 +212,17 @@ export const useBookingStore = () => {
       .filter((booking) => new Date(booking.checkOut).getTime() < Date.now())
       .sort((a, b) => b.checkOut.localeCompare(a.checkOut))
 
-  const nightsBooked = () => bookings.value.filter((b) => b.status === 'confirmed').reduce((sum, b) => sum + b.nights, 0)
+  const nightsBooked = () =>
+    bookings.value.filter((b) => b.status === 'confirmed').reduce((sum, b) => sum + b.nights, 0)
 
   const nearestUpcoming = () => upcomingBookings()[0] ?? null
 
-  // Payments
+  // Payments (local only until the API grows card routes)
   const addCard = (card: Omit<PaymentCard, 'id'>) => {
     const newCard: PaymentCard = { ...card, id: `card-${Date.now().toString(36)}` }
     const next = card.isDefault ? cards.value.map((c) => ({ ...c, isDefault: false })) : cards.value
     cards.value = [...next, newCard]
-    persist()
+    persistCards()
     return newCard
   }
 
@@ -170,34 +233,45 @@ export const useBookingStore = () => {
     } else {
       cards.value = remaining
     }
-    persist()
+    persistCards()
   }
 
   const setDefaultCard = (id: string) => {
     cards.value = cards.value.map((card) => ({ ...card, isDefault: card.id === id }))
-    persist()
+    persistCards()
   }
 
-  // Preferences
+  // Preferences (local only)
   const readPrefs = () =>
     read<{ emailOffers: boolean; smsReminders: boolean }>(PREFS_KEY) ?? {
       emailOffers: true,
       smsReminders: false,
     }
 
-  const writePrefs = (prefs: { emailOffers: boolean; smsReminders: boolean }) => write(PREFS_KEY, prefs)
+  const writePrefs = (prefs: { emailOffers: boolean; smsReminders: boolean }) =>
+    write(PREFS_KEY, prefs)
 
-  const clearDemoData = () => {
-    bookings.value = seedBookings()
+  /** Puts the local card and preference data back to how it shipped. */
+  const resetLocalData = () => {
     cards.value = seedCards()
-    persist()
+    persistCards()
+    try {
+      window.localStorage.removeItem(PREFS_KEY)
+    } catch {
+      /* storage blocked */
+    }
   }
 
   return {
     bookings,
+    status,
+    error,
     cards,
+    load,
+    refresh,
     createBooking,
     cancelBooking,
+    loadBooking,
     getBooking,
     upcomingBookings,
     pastBookings,
@@ -208,7 +282,7 @@ export const useBookingStore = () => {
     setDefaultCard,
     readPrefs,
     writePrefs,
-    clearDemoData,
+    resetLocalData,
   }
 }
 

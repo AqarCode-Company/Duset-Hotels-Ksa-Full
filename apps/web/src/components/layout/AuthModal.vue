@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, Eye, EyeOff, X, Zap } from 'lucide-vue-next'
+import { Check, Eye, EyeOff, X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { DEMO_CREDENTIALS, useAuth } from '@/features/auth/useAuth'
+import { useAuth } from '@/features/auth/useAuth'
 import { useToast } from '@/composables/useToast'
 import { useRouter } from 'vue-router'
 
@@ -40,34 +40,43 @@ const reset = () => {
 
 const close = () => emit('close')
 
-const fillDemo = () => {
-  mode.value = 'signin'
-  email.value = DEMO_CREDENTIALS.email
-  password.value = DEMO_CREDENTIALS.password
-  error.value = ''
+/** The API answers in reasons; the copy lives under auth.modal.errors. */
+const REASON_KEY: Record<string, string> = {
+  'invalid-email': 'invalidEmail',
+  'weak-password': 'weakPassword',
+  'missing-name': 'missingName',
+  'invalid-credentials': 'invalidCredentials',
+  'email-taken': 'emailTaken',
+  network: 'network',
+  unknown: 'unknown',
 }
 
-const submit = () => {
+const submit = async () => {
   error.value = ''
   submitting.value = true
   const fail = (reason: string) => {
-    error.value = t(`auth.modal.errors.${reason}`)
+    error.value = t(`auth.modal.errors.${REASON_KEY[reason] ?? 'unknown'}`)
     submitting.value = false
   }
 
   if (mode.value === 'signin') {
-    const result = signIn(email.value, password.value)
+    const result = await signIn(email.value, password.value)
     if (!result.ok) return fail(result.reason)
     toast.success(t('auth.modal.welcomeBack', { name: email.value.split('@')[0] }))
   } else {
-    const result = register(name.value, email.value, password.value, phone.value)
+    const result = await register(name.value, email.value, password.value, phone.value)
     if (!result.ok) return fail(result.reason)
     toast.success(t('auth.modal.accountCreated', { name: name.value.trim() }))
   }
 
   submitting.value = false
   emit('close')
-  router.push({ name: 'dashboard-overview' })
+  // Return to the page that asked for a session (a room the guest picked, a
+  // booking they were making), and only otherwise to the dashboard.
+  const returnTo = window.sessionStorage.getItem('duset-return-to')
+  window.sessionStorage.removeItem('duset-return-to')
+  if (returnTo) void router.push(returnTo)
+  else void router.push({ name: 'dashboard-overview' })
 }
 
 const switchMode = (next: 'signin' | 'register') => {
@@ -296,20 +305,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               </form>
             </Transition>
 
-            <!-- Demo access -->
-            <button
-              class="group mt-5 flex items-center justify-between gap-3 rounded-2xl border border-accent/25 bg-accent/5 px-4 py-3 text-start transition duration-300 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-accent/10"
-              :aria-label="t('auth.modal.demoButton')"
-              @click="fillDemo"
-            >
-              <span>
-                <span class="block text-caption font-bold uppercase text-accent">{{ t('auth.modal.demoTitle') }}</span>
-                <span class="mt-0.5 block text-[11px] font-semibold text-muted-foreground" dir="ltr">{{ t('auth.modal.demoNote') }}</span>
-              </span>
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition group-hover:scale-110">
-                <Zap :size="16" />
-              </span>
-            </button>
           </div>
         </div>
       </div>

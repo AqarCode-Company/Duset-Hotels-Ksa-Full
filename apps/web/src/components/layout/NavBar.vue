@@ -79,14 +79,22 @@ const toggleLanguage = () => {
   setLocale(next)
 }
 
+// The dashboard and booking guards bounce an anonymous visitor to ?auth=required,
+// which can land before this layout mounts, so watch the query instead of reading it once.
+const openAuthIfRequired = () => {
+  const bounced = route.query.auth === 'required'
+  if (!bounced && !window.sessionStorage.getItem('duset-open-auth')) return
+  window.sessionStorage.removeItem('duset-open-auth')
+  if (isAuthOpen.value) return
+  isAuthOpen.value = true
+  toast.info(t('auth.modal.subtitle'))
+}
+
+watch(() => route.query.auth, openAuthIfRequired, { immediate: true })
+
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
-  // The dashboard guard bounced an anonymous visitor here — open the sign-in modal.
-  if (route.query.auth === 'required' || window.sessionStorage.getItem('duset-open-auth')) {
-    window.sessionStorage.removeItem('duset-open-auth')
-    isAuthOpen.value = true
-    toast.info(t('auth.modal.subtitle'))
-  }
+  openAuthIfRequired()
 })
 
 watch(isAuthenticated, (loggedIn) => {

@@ -92,11 +92,18 @@
     "cancelConfirmBody": "Your reservation will be released and the room returned to inventory. This action can’t be undone.",
     "cancelConfirmLabel": "Yes, cancel",
     "cancelKeep": "Keep booking",
-    "cancelledToast": "Booking cancelled"
+    "cancelledToast": "Booking cancelled",
+    "loading": "Loading your bookings…",
+    "loadFailed": "We could not load your bookings.",
+    "retry": "Try again",
+    "cancelFailed": "We could not cancel that booking. Please try again."
   },
   "detail": {
     "title": "Booking details",
     "refCopied": "Reference copied",
+    "loading": "Loading this booking…",
+    "loadFailed": "We could not load this booking.",
+    "notFound": "That booking is not in your account.",
     "guestInfo": "Guest information",
     "priceBreakdown": "Price breakdown",
     "yourRoom": "Your room",
@@ -149,8 +156,6 @@
     "email": "Email address",
     "phone": "Phone number",
     "memberSince": "Member since",
-    "save": "Save changes",
-    "savedToast": "Profile saved",
     "preferences": "Preferences",
     "emailOffers": "Email me exclusive offers",
     "emailOffersSub": "One email per week, max. Unsubscribe anytime.",
@@ -159,12 +164,13 @@
     "appearance": "Appearance",
     "language": "Language",
     "dangerZone": "Demo zone",
-    "clearDemoData": "Reset demo data",
-    "clearDemoDataSub": "Restores the original demo bookings and cards.",
-    "clearConfirmTitle": "Reset demo data?",
-    "clearConfirmBody": "Your locally stored bookings and cards will be reset to the original demo set.",
-    "clearConfirmLabel": "Reset",
-    "clearKeep": "Keep",
-    "clearedToast": "Demo data reset"
+    "resetLocalData": "Reset local data",
+    "resetLocalDataSub": "Restores the demo card and clears your notification preferences. Bookings are kept on our servers and are not touched.",
+    "resetConfirmTitle": "Reset local data?",
+    "resetConfirmBody": "The saved card and your notification preferences on this device go back to the defaults. Your bookings are not affected.",
+    "resetConfirmLabel": "Reset",
+    "resetKeep": "Keep them",
+    "resetToast": "Local data reset",
+    "readOnlyNote": "Your name, email and phone come from your account. Contact the front desk to change them."
   }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Bell,
@@ -32,7 +32,9 @@ const router = useRouter()
 const { t } = useI18n()
 const toast = useToast()
 const { signOut, user } = useAuth()
-const { upcomingBookings } = useBookingStore()
+const { load, upcomingBookings } = useBookingStore()
+
+onMounted(() => load())
 
 const drawerOpen = ref(false)
 

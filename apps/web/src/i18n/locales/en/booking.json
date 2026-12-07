@@ -5,9 +5,18 @@
     "subline": "No prepayment — pay at the hotel. Instant confirmation with your booking details."
   },
   "steps": [
-    { "label": "Choose", "detail": "Room & dates" },
-    { "label": "Details", "detail": "Guest info" },
-    { "label": "Confirm", "detail": "Review & book" }
+    {
+      "label": "Choose",
+      "detail": "Room & dates"
+    },
+    {
+      "label": "Details",
+      "detail": "Guest info"
+    },
+    {
+      "label": "Confirm",
+      "detail": "Review & book"
+    }
   ],
   "room": {
     "selectRoom": "Select your room",
@@ -77,19 +86,20 @@
     "missingName": "Please tell us the guest name.",
     "invalidEmail": "That email doesn’t look right.",
     "missingPhone": "We need a phone number to reach you.",
-    "acceptTerms": "Please accept the terms to confirm your booking."
+    "acceptTerms": "Please accept the terms to confirm your booking.",
+    "submitFailed": "We could not save your booking. Please try again."
   },
   "confirmation": {
     "eyebrow": "Reservation Complete",
     "title": "Booking<br /><span class=\"text-accent\">confirmed!</span>",
-    "subline": "A confirmation was sent to {email} with all the details. We can’t wait to welcome you.",
+    "subline": "Your reservation is saved. The reference below is all you need at reception.",
     "refLabel": "Booking reference",
     "copied": "Copied to clipboard",
     "roomLine": "{room} · {nights} {nightsLabel} · {guests} guests",
     "datesLine": "{checkIn} → {checkOut}",
     "totalLine": "Total (pay at hotel): {total}",
     "whatNext": "What happens next",
-    "step1": "A confirmation email is on its way with your booking reference.",
+    "step1": "Save the reference above — we do not send a confirmation email.",
     "step2": "Our team prepares your room and welcome drinks.",
     "step3": "Show your ID at reception — and enjoy.",
     "actions": {
@@ -100,6 +110,7 @@
       "backHome": "Back home"
     },
     "manageHint": "Want more control? Sign in and see all your stays in one place.",
-    "signInCta": "Sign in to dashboard"
+    "signInCta": "Sign in to dashboard",
+    "notFound": "We could not find that reservation for your account. Check the reference or open My Bookings."
   }
 }

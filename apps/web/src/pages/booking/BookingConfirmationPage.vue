@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   ArrowRight,
@@ -20,11 +20,24 @@ import { useAuth } from '@/features/auth/useAuth'
 
 const route = useRoute()
 const { t, locale } = useI18n()
-const { getBooking } = useBookingStore()
+const { getBooking, loadBooking } = useBookingStore()
 const { isAuthenticated } = useAuth()
 const toast = useToast()
 
-const booking = computed(() => getBooking(String(route.params.ref ?? '')))
+const reference = computed(() => String(route.params.ref ?? ''))
+const booking = computed(() => getBooking(reference.value))
+const lookupFailed = ref(false)
+
+// A reload lands here with an empty store, so fetch the reservation by reference.
+onMounted(async () => {
+  if (booking.value) return
+  try {
+    await loadBooking(reference.value)
+    lookupFailed.value = !booking.value
+  } catch {
+    lookupFailed.value = true
+  }
+})
 const localeCode = computed(() => (locale.value === 'ar' ? 'ar-SA' : 'en-SA'))
 const money = (amount: number) => formatMoney(amount, localeCode.value)
 
@@ -96,6 +109,9 @@ const addToCalendar = () => {
       <h1 class="display-title mt-3 text-h1" v-html="t('booking.confirmation.title')" />
       <p class="mx-auto mt-4 max-w-md text-body-md text-muted-foreground">
         {{ t('booking.confirmation.subline', { email: booking?.email ?? '' }) }}
+      </p>
+      <p v-if="lookupFailed" class="mt-6 rounded-2xl border border-border/80 bg-card px-5 py-4 text-sm text-muted-foreground">
+        {{ t('booking.confirmation.notFound') }}
       </p>
 
       <div v-if="booking" class="mt-8 w-full max-w-md rounded-2xl border border-border/80 bg-card p-6 text-left shadow-card">

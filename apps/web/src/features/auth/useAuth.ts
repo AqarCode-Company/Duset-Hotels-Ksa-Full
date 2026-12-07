@@ -1,23 +1,25 @@
 import { computed, ref } from 'vue'
-import type { AuthUser } from '@/features/booking/types'
+import type { AuthUser } from '@duset/shared'
+import { ApiError } from '@/services/api/client'
+import * as authApi from '@/services/api/auth'
 
 const AUTH_KEY = 'duset-auth'
-
-export const DEMO_CREDENTIALS = {
-  email: 'demo@duset.com',
-  password: 'demo123',
-  name: 'Demo Guest',
-} as const
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+const MIN_PASSWORD = 6
 
 interface AuthState {
   user: AuthUser
+  token: string
   signedInAt: number
 }
 
 const readAuth = (): AuthState | null => {
   try {
     const raw = window.localStorage.getItem(AUTH_KEY)
-    return raw ? (JSON.parse(raw) as AuthState) : null
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<AuthState>
+    if (!parsed?.user?.email || !parsed.token) return null
+    return { user: parsed.user as AuthUser, token: parsed.token, signedInAt: parsed.signedInAt ?? Date.now() }
   } catch {
     return null
   }
@@ -42,67 +44,130 @@ const initialsFrom = (name: string) =>
     .map((part) => part.charAt(0).toUpperCase())
     .join('')
 
+/** Why a sign-in or sign-up was refused, mapped from the API's answer. */
+export type AuthFailure =
+  | 'invalid-email'
+  | 'weak-password'
+  | 'missing-name'
+  | 'invalid-credentials'
+  | 'email-taken'
+  | 'network'
+  | 'unknown'
+
+export type AuthResult = { ok: true } | { ok: false; reason: AuthFailure }
+
+const failureFrom = (error: unknown): AuthFailure => {
+  if (error instanceof ApiError) {
+    if (error.status === 0) return 'network'
+    if (error.status === 401) return 'invalid-credentials'
+    if (error.status === 409) return 'email-taken'
+  }
+  return 'unknown'
+}
+
+/**
+ * Notified whenever a session ends or is replaced by another account, so caches
+ * that belong to one account can drop their data.
+ */
+const sessionEndHandlers = new Set<() => void>()
+
+export const onSessionEnd = (handler: () => void) => {
+  sessionEndHandlers.add(handler)
+  return () => {
+    sessionEndHandlers.delete(handler)
+  }
+}
+
+const notifySessionEnd = () => {
+  for (const handler of sessionEndHandlers) handler()
+}
+
 export const useAuth = () => {
   const user = computed(() => state.value?.user ?? null)
+  const token = computed(() => state.value?.token ?? null)
   const isAuthenticated = computed(() => state.value !== null)
   const initials = computed(() => (user.value ? initialsFrom(user.value.name) : ''))
 
-  const signIn = (email: string, password: string) => {
-    const normalized = email.trim().toLowerCase()
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized)) return { ok: false as const, reason: 'invalid-email' as const }
-    if (password.length < 6) return { ok: false as const, reason: 'weak-password' as const }
-    const isDemo =
-      normalized === DEMO_CREDENTIALS.email && password === DEMO_CREDENTIALS.password
-    const name = isDemo ? DEMO_CREDENTIALS.name : normalized.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-    state.value = {
-      user: {
-        name,
-        email: normalized,
-        phone: '',
-        memberSince: Date.now(),
-      },
-      signedInAt: Date.now(),
-    }
+  /** Keeps the stored session and tells the caches when the account changes. */
+  const applySession = (next: AuthState) => {
+    const previous = state.value
+    state.value = next
     persist()
-    return { ok: true as const }
+    if (previous && previous.user.email.toLowerCase() !== next.user.email.toLowerCase()) {
+      notifySessionEnd()
+    }
   }
 
-  const register = (name: string, email: string, password: string, phone = '') => {
+  const signIn = async (email: string, password: string): Promise<AuthResult> => {
     const normalized = email.trim().toLowerCase()
-    if (!name.trim()) return { ok: false as const, reason: 'missing-name' as const }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized)) return { ok: false as const, reason: 'invalid-email' as const }
-    if (password.length < 6) return { ok: false as const, reason: 'weak-password' as const }
-    state.value = {
-      user: {
-        name: name.trim(),
-        email: normalized,
-        phone: phone.trim(),
-        memberSince: Date.now(),
-      },
-      signedInAt: Date.now(),
+    if (!EMAIL.test(normalized)) return { ok: false, reason: 'invalid-email' }
+    if (password.length < MIN_PASSWORD) return { ok: false, reason: 'weak-password' }
+    try {
+      const response = await authApi.login({ email: normalized, password })
+      applySession({ user: response.user, token: response.token, signedInAt: response.signedInAt })
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, reason: failureFrom(error) }
     }
-    persist()
-    return { ok: true as const }
   }
 
-  const updateProfile = (patch: Partial<Pick<AuthUser, 'name' | 'email' | 'phone'>>) => {
-    if (!state.value) return
-    state.value = { ...state.value, user: { ...state.value.user, ...patch } }
-    persist()
+  const register = async (
+    name: string,
+    email: string,
+    password: string,
+    phone = '',
+  ): Promise<AuthResult> => {
+    const trimmedName = name.trim()
+    const normalized = email.trim().toLowerCase()
+    if (!trimmedName) return { ok: false, reason: 'missing-name' }
+    if (!EMAIL.test(normalized)) return { ok: false, reason: 'invalid-email' }
+    if (password.length < MIN_PASSWORD) return { ok: false, reason: 'weak-password' }
+    try {
+      const response = await authApi.register({
+        name: trimmedName,
+        email: normalized,
+        password,
+        ...(phone.trim() ? { phone: phone.trim() } : {}),
+      })
+      applySession({ user: response.user, token: response.token, signedInAt: Date.now() })
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, reason: failureFrom(error) }
+    }
   }
 
   const signOut = () => {
+    const hadSession = state.value !== null
     state.value = null
     persist()
+    if (hadSession) notifySessionEnd()
+  }
+
+  /** Confirms the stored token still works and refreshes the account fields. */
+  const refreshSession = async () => {
+    const current = state.value
+    if (!current) return
+    try {
+      const fresh = await authApi.fetchMe(current.token)
+      // A sign-out, or a sign-in as another account, during the request wins:
+      // writing `current` back would put a session the guest already ended back.
+      if (state.value?.token !== current.token) return
+      state.value = { ...current, user: fresh }
+      persist()
+    } catch (error) {
+      if (state.value?.token !== current.token) return
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) signOut()
+    }
   }
 
   return {
     user,
+    token,
     isAuthenticated,
     initials,
     signIn,
     register,
-    updateProfile,
     signOut,
+    refreshSession,
   }
 }
