@@ -57,6 +57,7 @@
               }
             ],
             "styles": [
+              "../../node_modules/leaflet/dist/leaflet.css",
               "src/styles.css"
             ],
             "scripts": [],
@@ -68,13 +69,6 @@
             "allowedCommonJsDependencies": [
               "leaflet"
             ]
-          },
-          "serve": {
-            "builder": "@angular-devkit/build-angular:dev-server",
-            "options": {
-              "buildTarget": "dashboard:build:development",
-              "proxyConfig": "proxy.conf.json"
-            }
           },
           "configurations": {
             "production": {
