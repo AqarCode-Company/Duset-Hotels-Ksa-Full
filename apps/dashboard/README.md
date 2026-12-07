@@ -7,23 +7,30 @@ website through `@duset/shared`.
 
 ## What it does today
 
+- **Sign in** (`/sign-in`): email and password against `POST /api/auth/login`.
+  The API answers with an httpOnly session cookie, and every other page needs it.
 - **Overview** (`/dashboard`): counts of rooms, amenities, attractions and
   gallery photos, read from the API.
 - **Rooms** (`/rooms`): the room catalog from `GET /api/rooms`, with search,
   loading, empty and error states.
 - **Room detail** (`/rooms/:slug`): one room from `GET /api/rooms/:slug` with
   its gallery, tags, amenities and nightly rate.
+- **Reservations** (`/bookings`, `/bookings/:id`): the hotel's bookings from
+  `GET /api/bookings`, and the cancel action on one of them.
+- **Account** (`/account`): change the email you sign in with, and the password.
+  Both ask for the current password first.
 
 Nothing is mocked. Every request goes to the API; when it is down the pages show
 an error state with a retry instead of placeholder data.
 
 ## What is parked
 
-Tenants, leases, work orders, financial analytics, reporting, map, notifications,
-settings and the auth pages have no endpoint yet. Their source is kept under
+Tenants, leases, work orders, financial analytics, reporting, map, notifications
+and settings have no endpoint yet. Their source is kept under
 `src/app/features/`, `src/app/services/` and `src/app/store/` as the style
-reference, but they are not routed and not in the sidebar. There is no auth API,
-so the shell opens on the dashboard without a login.
+reference, but they are not routed and not in the sidebar. The scaffold's mock
+auth pages (`features/auth/login`, `forgot-password`, `reset-password`) are
+parked the same way: the sign-in and account pages above are the ones that run.
 
 ## Running it
 
