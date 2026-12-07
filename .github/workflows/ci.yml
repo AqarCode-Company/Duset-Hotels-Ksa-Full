@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22.22.3'
+
+jobs:
+  web:
+    name: apps/web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run type-check -w @duset/web
+      - run: npm run lint -w @duset/web
+      - run: npm run test:unit -w @duset/web -- --run
+      - run: npm run build -w @duset/web
+
+  api:
+    name: apps/api
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      # No DATABASE_URL in CI, so the DB-backed integration specs skip themselves.
+      - run: npm run prisma:generate -w @duset/api
+      - run: npm run type-check -w @duset/api
+      - run: npm run lint -w @duset/api
+      - run: npm run build -w @duset/api
+      - run: npm test -w @duset/api
+
+  dashboard:
+    name: apps/dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w @duset/dashboard
+      - run: npm run test:ci -w @duset/dashboard

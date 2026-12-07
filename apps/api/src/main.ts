@@ -3,8 +3,25 @@ import { ValidationPipe } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { NestFactory } from '@nestjs/core'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
-import helmet from 'helmet'
 import { AppModule } from './app.module.js'
+
+/**
+ * helmet 8 types its entry with a named default (`helmet as default`); the 7.x
+ * line used `export = helmet`. Which of the two a build sees depends on the
+ * module interop and resolution the compiler applies, and the type check Vercel
+ * runs is not the same compiler run as `nest build`. A dynamic import is legal
+ * for both shapes, and the callable is picked at runtime instead of at compile
+ * time, so neither the import statement nor the call depends on
+ * `esModuleInterop`.
+ */
+type HelmetMiddleware = (req: unknown, res: unknown, next: (error?: unknown) => void) => void
+type HelmetFactory = (options?: Record<string, unknown>) => HelmetMiddleware
+
+async function loadHelmet(): Promise<HelmetFactory> {
+  const loaded: unknown = await import('helmet')
+  const candidate = typeof loaded === 'function' ? loaded : (loaded as { default?: unknown }).default
+  return candidate as HelmetFactory
+}
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule)
@@ -30,7 +47,7 @@ async function bootstrap(): Promise<void> {
     console.warn('CORS_ORIGIN contains "*", which cannot be combined with credentials; ignoring it.')
   }
 
-  app.use(helmet())
+  app.use((await loadHelmet())())
   if (allowedOrigins.length > 0) {
     app.enableCors({ origin: allowedOrigins, credentials: true })
     console.log(`CORS enabled with credentials for: ${allowedOrigins.join(', ')}`)
