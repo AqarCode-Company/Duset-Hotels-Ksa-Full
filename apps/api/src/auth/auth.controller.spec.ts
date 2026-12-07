@@ -202,6 +202,26 @@ describe('AuthController (session cookie)', () => {
     expect(await statusOf(attempt('198.51.100.4'))).toBe(401)
   })
 
+  it('caps attempts per address even when the email changes every time', async () => {
+    const controller = failingController(config())
+    const attempt = (email: string) => () =>
+      controller.login({ email, password: 'wrong-one' }, request({ ip: '203.0.113.9' }), fakeResponse().res)
+
+    for (let i = 0; i < 30; i += 1) {
+      expect(await statusOf(attempt(`guest${i}@example.test`))).toBe(401)
+    }
+    // A fresh email does not buy a fresh budget on the same address.
+    expect(await statusOf(attempt('someone-else@example.test'))).toBe(429)
+    // Another address is unaffected.
+    const other = () =>
+      controller.login(
+        { email: 'guest0@example.test', password: 'wrong-one' },
+        request({ ip: '198.51.100.4' }),
+        fakeResponse().res,
+      )
+    expect(await statusOf(other)).toBe(401)
+  })
+
   it('forgets the failed attempts once someone signs in', async () => {
     const limiter = new AttemptLimiter()
     const { controller } = await controllerFor(config(), limiter)

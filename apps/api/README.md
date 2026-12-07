@@ -83,9 +83,12 @@ Scripts on the page cannot read it, and no token is returned in a response body.
 - **Attempt limit.** Login, registration, change-password and change-email count
   attempts per address and email (ten per quarter hour) and answer `429` past
   that, so a password cannot be guessed and scrypt cannot be used to burn the
-  server. A successful sign-in clears the count. The API trusts one proxy hop
-  (`trust proxy`), so behind Vercel the address is the visitor's and not the
-  proxy's.
+  server. A second count caps every password attempt from one address at thirty
+  per quarter hour, so changing the email in the body does not buy a fresh
+  budget. A successful sign-in clears the per-account count. `TRUST_PROXY`
+  (default `1`) says how many proxies sit in front of the API, so behind Vercel
+  the address is the visitor's and not the proxy's; set it to `0` when the API
+  is reached directly.
 - **CORS.** `CORS_ORIGIN` is the allowlist of origins allowed to call with
   credentials (`*` is ignored). Leave it empty and put the apps behind a
   same-origin rewrite (`/api` on the app's own host) and no CORS is needed.

@@ -23,9 +23,13 @@ import { AttemptLimiter } from './attempt-limiter.js'
 @Controller('auth')
 export class AuthController {
   /** Ten tries per quarter hour is far more than a person needs, and few enough
-   * that guessing is hopeless. Sign-in and registration count per address and
-   * email; the account endpoints count per session. */
+   * that guessing is hopeless. */
   private static readonly PASSWORD_LIMIT = 10
+  /** The same window, but counted per address across every email: the email in
+   * the body is the caller's choice, so a per-email limit alone is bypassed by
+   * sending a different address each time. Thirty still leaves an office or a
+   * shared connection room to sign in. */
+  private static readonly ADDRESS_LIMIT = 30
   private static readonly PASSWORD_WINDOW_MS = 15 * 60 * 1000
 
   constructor(
@@ -35,8 +39,12 @@ export class AuthController {
     @Inject(AUTH_CONFIG) private readonly config: AuthConfig,
   ) {}
 
+  private addressOf(request: RequestWithSession): string {
+    return request.ip ?? request.socket?.remoteAddress ?? 'unknown'
+  }
+
   private keyFor(request: RequestWithSession, email: string): string {
-    return `${request.ip ?? request.socket.remoteAddress ?? 'unknown'}|${email.trim().toLowerCase()}`
+    return `${this.addressOf(request)}|${email.trim().toLowerCase()}`
   }
 
   @Post('register')
@@ -124,7 +132,7 @@ export class AuthController {
     return { user: await this.auth.changeEmail(user.id, dto) }
   }
 
-  /** Origin check plus the password attempt limit, for every route that takes a password. */
+  /** Origin check plus the password attempt limits, for every route that takes a password. */
   private guardPasswordAttempt(request: RequestWithSession, email: string): void {
     assertAllowedOrigin(
       request.headers.origin,
@@ -134,6 +142,11 @@ export class AuthController {
     this.limiter.hit(
       this.keyFor(request, email),
       AuthController.PASSWORD_LIMIT,
+      AuthController.PASSWORD_WINDOW_MS,
+    )
+    this.limiter.hit(
+      `address|${this.addressOf(request)}`,
+      AuthController.ADDRESS_LIMIT,
       AuthController.PASSWORD_WINDOW_MS,
     )
   }
