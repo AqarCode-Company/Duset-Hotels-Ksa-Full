@@ -36,13 +36,28 @@ const errorMessage = async (response: Response): Promise<string> => {
   return response.statusText || `Request failed with status ${response.status}`
 }
 
-export async function apiGet<T>(path: string, options: { signal?: AbortSignal } = {}): Promise<T> {
+export interface ApiRequestOptions {
+  method?: 'GET' | 'POST'
+  /** JSON body, sent only when present. */
+  body?: unknown
+  /** Bearer token for the routes that need a signed-in account. */
+  token?: string | null
+  signal?: AbortSignal
+}
+
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, token, signal } = options
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const init: RequestInit = { headers, signal }
+  if (method !== 'GET') init.method = method
+  if (body !== undefined) init.body = JSON.stringify(body)
+
   let response: Response
   try {
-    response = await fetch(apiUrl(path), {
-      headers: { Accept: 'application/json' },
-      signal: options.signal,
-    })
+    response = await fetch(apiUrl(path), init)
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new ApiError('Could not reach the API', 0)
@@ -50,3 +65,6 @@ export async function apiGet<T>(path: string, options: { signal?: AbortSignal } 
   if (!response.ok) throw new ApiError(await errorMessage(response), response.status)
   return (await response.json()) as T
 }
+
+export const apiGet = <T>(path: string, options: { signal?: AbortSignal } = {}): Promise<T> =>
+  apiRequest<T>(path, options)

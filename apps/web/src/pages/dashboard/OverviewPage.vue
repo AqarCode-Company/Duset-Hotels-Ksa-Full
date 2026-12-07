@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import {
   ArrowRight,
   BedDouble,
@@ -21,7 +21,9 @@ import AppButton from '@/components/common/AppButton.vue'
 
 const { t, locale } = useI18n()
 const { user } = useAuth()
-const { bookings, upcomingBookings, nightsBooked } = useBookingStore()
+const { bookings, load, upcomingBookings, nightsBooked } = useBookingStore()
+
+onMounted(() => load())
 
 const localeCode = computed(() => (locale.value === 'ar' ? 'ar-SA' : 'en-SA'))
 

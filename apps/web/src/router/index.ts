@@ -84,7 +84,8 @@ const router = createRouter({
       path: ROUTES.booking,
       name: 'booking',
       component: () => import('@/pages/booking/BookingPage.vue'),
-      meta: { metaKey: 'booking' },
+      // A reservation is created on the API with the guest's token.
+      meta: { metaKey: 'booking', requiresAuth: true },
     },
     {
       path: `${ROUTES.booking}/confirmation/:ref`,

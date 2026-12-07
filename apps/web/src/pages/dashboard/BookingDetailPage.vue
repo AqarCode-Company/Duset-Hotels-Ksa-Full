@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   ArrowLeft,
@@ -20,16 +20,25 @@ import { useToast } from '@/composables/useToast'
 import { SITE } from '@/constants/site'
 import { downloadBookingIcs } from '@/features/booking/ics'
 import { formatMoney } from '@/features/booking/data/pricing'
+import { ApiError } from '@/services/api/client'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
 import AppStatusPill from '@/components/common/AppStatusPill.vue'
-import { ref } from 'vue'
 
 const route = useRoute()
 const { t, locale } = useI18n()
-const { getBooking, cancelBooking } = useBookingStore()
+const { getBooking, loadBooking, cancelBooking } = useBookingStore()
 const toast = useToast()
 
-const booking = computed(() => getBooking(String(route.params.ref ?? '')))
+const reference = computed(() => String(route.params.ref ?? ''))
+const booking = computed(() => getBooking(reference.value))
+
+onMounted(async () => {
+  try {
+    await loadBooking(reference.value)
+  } catch {
+    /* the template shows its not-found state */
+  }
+})
 const localeCode = computed(() => (locale.value === 'ar' ? 'ar-SA' : 'en-SA'))
 const money = (amount: number) => formatMoney(amount, localeCode.value)
 
@@ -55,12 +64,16 @@ const addToCalendar = () => {
   downloadBookingIcs(booking.value, roomName.value || 'Room')
 }
 
-const confirmCancel = () => {
-  if (booking.value) {
-    cancelBooking(booking.value.id)
-    toast.info(t('dashboard.bookings.cancelledToast'))
-  }
+const confirmCancel = async () => {
+  const current = booking.value
   cancelOpen.value = false
+  if (!current) return
+  try {
+    await cancelBooking(current.id)
+    toast.info(t('dashboard.bookings.cancelledToast'))
+  } catch (cause) {
+    toast.error(cause instanceof ApiError ? cause.message : t('dashboard.bookings.cancelFailed'))
+  }
 }
 
 const canCancel = computed(

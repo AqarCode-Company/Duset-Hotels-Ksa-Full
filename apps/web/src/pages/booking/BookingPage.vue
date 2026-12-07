@@ -21,6 +21,7 @@ import { useRoomLookup } from '@/features/catalog/useRoomLookup'
 import { isoDate } from '@/features/booking/dates'
 import { priceBreakdown, formatMoney, promoDiscountRate, PROMO_CODES } from '@/features/booking/data/pricing'
 import { useBookingStore } from '@/features/booking/booking.store'
+import { ApiError } from '@/services/api/client'
 import { useAuth } from '@/features/auth/useAuth'
 import { useToast } from '@/composables/useToast'
 import AppSelect from '@/components/common/AppSelect.vue'
@@ -167,23 +168,29 @@ const submit = async () => {
     return
   }
   submitting.value = true
-  // Brief processing state for a realistic confirm feel.
-  await new Promise((resolve) => window.setTimeout(resolve, 650))
-  const booking = createBooking({
-    roomId: selectedRoomId.value,
-    checkIn: checkIn.value,
-    checkOut: checkOut.value,
-    adults: adults.value,
-    children: children.value,
-    guestName: guestName.value.trim(),
-    email: email.value.trim().toLowerCase(),
-    phone: phone.value.trim(),
-    arrivalTime: arrivalTime.value,
-    requests: requests.value.trim(),
-    promo: promoApplied.value,
-  })
-  submitting.value = false
-  router.push({ name: 'booking-confirmation', params: { ref: booking.id } })
+  try {
+    const booking = await createBooking({
+      roomId: selectedRoomId.value,
+      checkIn: checkIn.value,
+      checkOut: checkOut.value,
+      adults: adults.value,
+      children: children.value,
+      guestName: guestName.value.trim(),
+      email: email.value.trim().toLowerCase(),
+      phone: phone.value.trim(),
+      arrivalTime: arrivalTime.value,
+      requests: requests.value.trim(),
+      promo: promoApplied.value,
+    })
+    router.push({ name: 'booking-confirmation', params: { ref: booking.id } })
+  } catch (cause) {
+    // The API is the source of truth for amounts and availability, so show what
+    // it said (for example "Those dates are already booked for this room").
+    formError.value =
+      cause instanceof ApiError ? cause.message : t('booking.errors.submitFailed')
+  } finally {
+    submitting.value = false
+  }
 }
 
 const termsAccepted = ref(false)

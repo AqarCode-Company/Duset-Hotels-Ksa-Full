@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ArrowRight, CalendarX2, Inbox } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useRoomLookup } from '@/features/catalog/useRoomLookup'
 import { useBookingStore } from '@/features/booking/booking.store'
 import { useToast } from '@/composables/useToast'
+import { ApiError } from '@/services/api/client'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
 import AppStatusPill from '@/components/common/AppStatusPill.vue'
 import AppBadge from '@/components/common/AppBadge.vue'
 import AppEmptyState from '@/components/common/AppEmptyState.vue'
 
 const { t, locale } = useI18n()
-const { bookings, cancelBooking } = useBookingStore()
+const { bookings, status, error, load, refresh, cancelBooking } = useBookingStore()
+
+onMounted(() => load())
 const toast = useToast()
 
 const localeCode = computed(() => (locale.value === 'ar' ? 'ar-SA' : 'en-SA'))
@@ -65,12 +68,16 @@ const requestCancel = (id: string) => {
   cancelTarget.value = id
 }
 
-const confirmCancel = () => {
-  if (cancelTarget.value) {
-    cancelBooking(cancelTarget.value)
-    toast.info(t('dashboard.bookings.cancelledToast'))
-  }
+const confirmCancel = async () => {
+  const id = cancelTarget.value
   cancelTarget.value = null
+  if (!id) return
+  try {
+    await cancelBooking(id)
+    toast.info(t('dashboard.bookings.cancelledToast'))
+  } catch (cause) {
+    toast.error(cause instanceof ApiError ? cause.message : t('dashboard.bookings.cancelFailed'))
+  }
 }
 </script>
 
@@ -106,6 +113,20 @@ const confirmCancel = () => {
           <AppBadge :variant="activeTab === tab.id ? 'accent' : 'neutral'" :count="tab.count" />
         </button>
       </div>
+    </div>
+
+    <p v-if="status === 'loading'" class="mt-5 text-sm text-muted-foreground">
+      {{ t('dashboard.bookings.loading') }}
+    </p>
+    <div
+      v-else-if="status === 'error'"
+      class="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-500"
+      role="alert"
+    >
+      <span class="font-semibold">{{ error || t('dashboard.bookings.loadFailed') }}</span>
+      <button class="rounded-xl border border-rose-500/40 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.1em]" @click="refresh()">
+        {{ t('dashboard.bookings.retry') }}
+      </button>
     </div>
 
     <!-- List -->
