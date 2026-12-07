@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { ButtonComponent } from '../../../shared/ui/button.component';
 import { DatePickerComponent } from '../../../shared/ui/date-picker.component';
 import { SelectComponent } from '../../../shared/ui/select.component';
@@ -138,7 +138,17 @@ export class CustomReportBuilderComponent {
   minDate = new Date(new Date().getFullYear() - 5, 0, 1);
 
   onMetricsChange(metrics: string[]): void {
-    this.selectedMetrics = metrics;
+    const normalizedMetrics = [...new Set(metrics.filter(Boolean))];
+    this.selectedMetrics = normalizedMetrics;
+
+    const metricsControl = this.form?.get('metrics');
+    if (!metricsControl) {
+      return;
+    }
+
+    metricsControl.setValue(normalizedMetrics);
+    metricsControl.markAsDirty();
+    metricsControl.updateValueAndValidity();
   }
 
   dateRangeError(): boolean {

@@ -4,55 +4,62 @@ import { Injectable } from '@angular/core';
   providedIn: 'root'
 })
 export class ExportService {
-  exportToCSV(data: any[], filename: string): void {
+  exportToCSV(data: Record<string, unknown>[], filename: string): void {
     const csv = this.convertToCSV(data);
-    this.downloadFile(csv, filename, 'text/csv');
+    this.downloadFile(csv, filename, 'text/csv;charset=utf-8;');
   }
 
-  exportToJSON(data: any[], filename: string): void {
+  exportToJSON(data: unknown[], filename: string): void {
     const json = JSON.stringify(data, null, 2);
     this.downloadFile(json, filename, 'application/json');
   }
 
-  exportToExcel(data: any[], filename: string): void {
-    // This would require a library like xlsx
-    // For now, we'll export as CSV with Excel-compatible format
+  exportToExcel(data: Record<string, unknown>[], filename: string): void {
+    // Excel-compatible CSV; formula-like text cells are neutralized in convertToCSV.
     const csv = this.convertToCSV(data);
-    this.downloadFile(csv, filename, 'application/vnd.ms-excel');
+    this.downloadFile(csv, filename, 'application/vnd.ms-excel;charset=utf-8;');
   }
 
-  exportToPDF(data: any[], filename: string): void {
-    // This would require a library like jsPDF
-    // For now, we'll create a simple text representation
+  exportToPDF(data: unknown[], filename: string): void {
+    // A real PDF renderer is required for PDF output; keep this text export explicit.
     const text = this.convertToText(data);
-    this.downloadFile(text, filename, 'application/pdf');
+    this.downloadFile(text, filename, 'text/plain;charset=utf-8;');
   }
 
-  private convertToCSV(data: any[]): string {
-    if (!data || data.length === 0) {
+  private convertToCSV(data: Record<string, unknown>[]): string {
+    if (!data?.length) {
       return '';
     }
 
     const headers = Object.keys(data[0]);
-    const csv = [
-      headers.join(','),
-      ...data.map(row =>
-        headers.map(header => {
-          const value = row[header];
-          // Escape quotes and wrap in quotes if contains comma
-          if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
-            return `"${value.replace(/"/g, '""')}"`;
-          }
-          return value;
-        }).join(',')
-      )
-    ].join('\n');
+    const escapeCell = (value: unknown): string => {
+      const serialized =
+        value === null || value === undefined
+          ? ''
+          : value instanceof Date
+            ? value.toISOString()
+            : typeof value === 'object'
+              ? JSON.stringify(value) ?? String(value)
+              : String(value);
 
-    return csv;
+      // Excel and LibreOffice may execute cells beginning with formula operators.
+      // Treat leading whitespace/control characters as part of the dangerous prefix.
+      const safeValue =
+        typeof value === 'string' && /^[\\u0000-\\u0020\\uFEFF]*[=+\\-@]/.test(serialized)
+          ? `'${serialized}`
+          : serialized;
+
+      return `"${safeValue.replace(/"/g, '""')}"`;
+    };
+
+    return [
+      headers.map(escapeCell).join(','),
+      ...data.map(row => headers.map(header => escapeCell(row[header])).join(','))
+    ].join('\\r\\n');
   }
 
-  private convertToText(data: any[]): string {
-    return data.map(item => JSON.stringify(item)).join('\n');
+  private convertToText(data: unknown[]): string {
+    return data.map(item => JSON.stringify(item)).join('\\n');
   }
 
   private downloadFile(content: string, filename: string, mimeType: string): void {

@@ -26,7 +26,8 @@ export interface SelectOption {
         <span *ngIf="required" class="text-rose-600">*</span>
       </label>
       <div class="relative">
-        <button 
+        <button
+          type="button"
           (click)="toggleOpen()"
           [class]="getButtonClasses()">
           <span class="flex-1 text-left">
@@ -38,7 +39,8 @@ export interface SelectOption {
         <div *ngIf="isOpen()" class="animate-in absolute top-12 left-0 right-0 z-50 
                     overflow-hidden rounded-2xl border border-[var(--line)] 
                     bg-[var(--surface)] p-1.5 shadow-xl">
-          <button 
+          <button
+            type="button"
             *ngFor="let option of options"
             [disabled]="option.disabled"
             (click)="selectOption(option)"
