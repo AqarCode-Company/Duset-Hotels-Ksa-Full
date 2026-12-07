@@ -1,0 +1,14 @@
+// Duset Hotels KSA — Prisma schema.
+// The data layer is isolated behind PrismaService/PrismaModule so it can be
+// swapped (for example to MongoDB) without touching controllers or @duset/shared.
+//
+// No models yet: the first API feature adds them together with a migration.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
