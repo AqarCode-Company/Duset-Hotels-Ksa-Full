@@ -107,6 +107,7 @@ export class SidebarComponent {
   readonly navItems: NavItem[] = [
     { label: 'Dashboard', route: '/dashboard', icon: 'pi pi-th-large' },
     { label: 'Rooms', route: '/rooms', icon: 'pi pi-building' },
+    { label: 'Bookings', route: '/bookings', icon: 'pi pi-calendar' },
   ];
 
   toggleSidebar(): void {
