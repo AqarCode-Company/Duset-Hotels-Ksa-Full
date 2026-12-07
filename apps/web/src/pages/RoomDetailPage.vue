@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,35 +13,44 @@ import {
 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import RoomCard from '@/features/rooms/components/RoomCard.vue'
-import { getRoomBySlug, rooms } from '@/features/rooms/data/rooms'
-import { coreFeatures } from '@/data/amenities'
+import CatalogState from '@/components/common/CatalogState.vue'
+import { useLocalized } from '@/i18n/localized'
+import { catalog, loadRoom, loadRooms } from '@/features/catalog/catalog.store'
+import type { LoadStatus } from '@/features/catalog/catalog.store'
 import { SITE } from '@/constants/site'
 
 const route = useRoute()
-const router = useRouter()
 const { t, tm } = useI18n()
+const { pick, pickList, pickOther } = useLocalized()
 const activeImage = ref(0)
 
-const room = computed(() => getRoomBySlug(route.params.slug))
+const slug = computed(() => String(route.params.slug ?? ''))
+const room = computed(() => catalog.room.data)
 const gallery = computed(() => room.value?.gallery ?? [])
-const otherRooms = computed(() => rooms.filter((item) => item.id !== room.value?.id))
+const otherRooms = computed(() => catalog.rooms.data.filter((item) => item.id !== room.value?.id))
 
-interface RoomListEntry {
-  name: string
-  otherName: string
-  tagline: string
-  description: string
-  tags: string[]
-}
-const content = computed<RoomListEntry | null>(() =>
+/** A 404 means the slug is not a room any more; that is an empty page, not an outage. */
+const notFound = computed(
+  () => catalog.room.status === 'error' && /HTTP 404$/.test(catalog.room.error),
+)
+const displayStatus = computed<LoadStatus>(() => (notFound.value ? 'ready' : catalog.room.status))
+
+/** Room text for the active locale, in the shape the template below uses. */
+const content = computed(() =>
   room.value
-    ? (tm(`rooms.list.${room.value.id}`) as unknown as RoomListEntry)
+    ? {
+        name: pick(room.value.nameEn, room.value.nameAr),
+        otherName: pickOther(room.value.nameEn, room.value.nameAr),
+        tagline: pick(room.value.taglineEn, room.value.taglineAr),
+        description: pick(room.value.descriptionEn, room.value.descriptionAr),
+        tags: pickList(room.value.tagsEn, room.value.tagsAr),
+      }
     : null,
 )
 const points = computed(() => tm('rooms.room.points') as unknown as string[])
 
 const updateMeta = () => {
-  if (!content.value || !room.value) return
+  if (!content.value) return
   document.title = `${content.value.name} — ${SITE.name}`
   document.querySelector('meta[name="description"]')?.setAttribute('content', content.value.description)
 }
@@ -51,16 +60,42 @@ const goToImage = (index: number) => {
   activeImage.value = (index + gallery.value.length) % gallery.value.length
 }
 
-onMounted(() => {
-  if (!room.value) router.replace({ name: 'rooms' })
-  updateMeta()
-})
+const load = () => {
+  activeImage.value = 0
+  void loadRoom(slug.value)
+  void loadRooms()
+}
+const retry = () => {
+  void loadRoom(slug.value, true)
+}
+
+onMounted(load)
+watch(slug, load)
 watch(content, updateMeta)
 </script>
 
 <template>
-  <main v-if="room && content" class="pb-24 pt-[68px] md:pt-[104px]">
-    <section class="container-shell pt-10 sm:pt-14">
+  <main class="pb-24 pt-[68px] md:pt-[104px]">
+    <CatalogState
+      class="container-shell pt-10 sm:pt-14"
+      :status="displayStatus"
+      :error="catalog.room.error"
+      :empty="notFound || !room"
+      :skeleton="6"
+      @retry="retry"
+    >
+      <template #empty>
+        <p class="mx-auto max-w-sm text-sm leading-6 text-muted-foreground">
+          {{ t('common.catalog.notFound') }}
+        </p>
+        <RouterLink
+          to="/rooms"
+          class="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-bold text-accent-foreground transition duration-300 hover:-translate-y-0.5 hover:shadow-float"
+          >{{ t('rooms.viewAllRooms') }}</RouterLink
+        >
+      </template>
+      <div v-if="room && content">
+    <section>
       <RouterLink
         to="/rooms"
         class="link-underline inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-foreground"
@@ -82,7 +117,7 @@ watch(content, updateMeta)
       </div>
     </section>
 
-    <section class="container-shell mt-10 sm:mt-14">
+    <section class="mt-10 sm:mt-14">
       <div class="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
         <div
           class="relative min-h-[320px] overflow-hidden rounded-2xl bg-secondary sm:min-h-[440px] lg:min-h-[560px]"
@@ -138,7 +173,7 @@ watch(content, updateMeta)
       </div>
     </section>
 
-    <section class="container-shell mt-14 grid gap-14 lg:grid-cols-[1.15fr_0.85fr] lg:gap-20">
+    <section class="mt-14 grid gap-14 lg:grid-cols-[1.15fr_0.85fr] lg:gap-20">
       <div>
         <p class="eyebrow">{{ t('rooms.room.overview') }}</p>
         <h2 class="display-title mt-4 text-h2" v-html="t('rooms.room.relaxTitle')" />
@@ -156,12 +191,19 @@ watch(content, updateMeta)
         <p class="eyebrow mt-12">{{ t('rooms.room.features') }}</p>
         <div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div
-            v-for="feature in coreFeatures"
-            :key="feature.key"
+            v-for="feature in room.amenities"
+            :key="feature.slug"
             class="flex flex-col items-center gap-2.5 rounded-xl border border-border/70 bg-secondary/30 p-4 text-center transition duration-300 hover:-translate-y-0.5 hover:border-accent/35"
           >
-            <img :src="feature.icon" :alt="t(`amenities.items.${feature.key}`)" class="h-11 w-11 object-contain dark:invert" loading="lazy" />
-            <span class="text-[11px] font-semibold leading-4 text-foreground/85">{{ t(`amenities.items.${feature.key}`) }}</span>
+            <img
+              :src="feature.icon"
+              :alt="pick(feature.nameEn, feature.nameAr)"
+              class="h-11 w-11 object-contain dark:invert"
+              loading="lazy"
+            />
+            <span class="text-[11px] font-semibold leading-4 text-foreground/85">{{
+              pick(feature.nameEn, feature.nameAr)
+            }}</span>
           </div>
         </div>
       </div>
@@ -202,7 +244,7 @@ watch(content, updateMeta)
       </aside>
     </section>
 
-    <section class="container-shell mt-20 border-t border-border pt-16">
+    <section class="mt-20 border-t border-border pt-16">
       <div class="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
         <div>
           <p class="eyebrow">{{ t('rooms.room.otherRooms') }}</p>
@@ -218,6 +260,8 @@ watch(content, updateMeta)
         <RoomCard v-for="other in otherRooms.slice(0, 3)" :key="other.id" :room="other" />
       </div>
     </section>
+      </div>
+    </CatalogState>
   </main>
 </template>
 

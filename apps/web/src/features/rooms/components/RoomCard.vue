@@ -2,21 +2,20 @@
 import { computed } from 'vue'
 import { ArrowUpRight, ArrowRight } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { coreFeatures } from '@/data/amenities'
-import type { Room } from '../types/room.types'
+import type { RoomCatalogItem } from '@duset/shared'
+import { useLocalized } from '@/i18n/localized'
 import AppChip from '@/components/common/AppChip.vue'
 
-const props = defineProps<{ room: Room }>()
-const { t, tm } = useI18n()
+const props = defineProps<{ room: RoomCatalogItem }>()
+const { t } = useI18n()
+const { pick, pickList, pickOther } = useLocalized()
 
-interface RoomListEntry {
-  name: string
-  otherName: string
-  tagline: string
-  description: string
-  tags: string[]
-}
-const content = computed(() => tm(`rooms.list.${props.room.id}`) as unknown as RoomListEntry)
+const name = computed(() => pick(props.room.nameEn, props.room.nameAr))
+const otherName = computed(() => pickOther(props.room.nameEn, props.room.nameAr))
+const tagline = computed(() => pick(props.room.taglineEn, props.room.taglineAr))
+const description = computed(() => pick(props.room.descriptionEn, props.room.descriptionAr))
+const tags = computed(() => pickList(props.room.tagsEn, props.room.tagsAr))
+const features = computed(() => props.room.amenities.slice(0, 5))
 </script>
 
 <template>
@@ -26,29 +25,29 @@ const content = computed(() => tm(`rooms.list.${props.room.id}`) as unknown as R
     <RouterLink
       :to="`/rooms/${room.slug}`"
       class="relative block aspect-[1.35/1] overflow-hidden"
-      :aria-label="t('rooms.room.viewAria', { name: content.name })"
+      :aria-label="t('rooms.room.viewAria', { name })"
     >
       <img
         :src="room.image"
-        :alt="content.name"
+        :alt="name"
         class="h-full w-full object-cover transition duration-700 ease-premium group-hover:scale-105"
         loading="lazy"
       />
       <span
         class="absolute left-4 top-4 rounded-full border border-white/30 bg-black/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur"
-        >{{ content.tagline }}</span
+        >{{ tagline }}</span
       >
     </RouterLink>
 
     <div class="flex flex-1 flex-col p-5 sm:p-6">
-      <p class="text-caption font-bold uppercase text-muted-foreground">{{ content.otherName }}</p>
+      <p class="text-caption font-bold uppercase text-muted-foreground">{{ otherName }}</p>
       <h3 class="mt-1.5 font-display text-2xl font-semibold tracking-[-0.04em]">
-        {{ content.name }}
+        {{ name }}
       </h3>
-      <p class="mt-3 text-sm leading-6 text-muted-foreground">{{ content.description }}</p>
+      <p class="mt-3 text-sm leading-6 text-muted-foreground">{{ description }}</p>
 
       <ul class="mt-4 flex flex-wrap gap-1.5">
-        <li v-for="tag in content.tags" :key="tag">
+        <li v-for="tag in tags" :key="tag">
           <AppChip>{{ tag }}</AppChip>
         </li>
       </ul>
@@ -56,11 +55,11 @@ const content = computed(() => tm(`rooms.list.${props.room.id}`) as unknown as R
       <div class="mt-auto pt-5">
         <div class="flex items-center gap-3 border-t border-border pt-4 sm:gap-4">
           <img
-            v-for="feature in coreFeatures.slice(0, 5)"
-            :key="feature.key"
+            v-for="feature in features"
+            :key="feature.slug"
             :src="feature.icon"
-            :alt="t(`amenities.items.${feature.key}`)"
-            :title="t(`amenities.items.${feature.key}`)"
+            :alt="pick(feature.nameEn, feature.nameAr)"
+            :title="pick(feature.nameEn, feature.nameAr)"
             class="h-5 w-5 object-contain dark:invert opacity-80 lg:h-6 lg:w-6"
             loading="lazy"
           />
@@ -81,7 +80,7 @@ const content = computed(() => tm(`rooms.list.${props.room.id}`) as unknown as R
         <RouterLink
           :to="`/rooms/${room.slug}`"
           class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border text-foreground transition hover:-translate-y-0.5 hover:border-accent/50 hover:text-accent"
-          :aria-label="t('rooms.room.seeDetails', { name: content.name })"
+          :aria-label="t('rooms.room.seeDetails', { name })"
         >
           <ArrowRight :size="17" class="icon-flip" />
         </RouterLink>

@@ -14,7 +14,7 @@ import {
   Users,
 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { rooms } from '@/features/rooms/data/rooms'
+import { useRoomLookup } from '@/features/catalog/useRoomLookup'
 import { useBookingStore } from '@/features/booking/booking.store'
 import { useToast } from '@/composables/useToast'
 import { SITE } from '@/constants/site'
@@ -25,7 +25,7 @@ import AppStatusPill from '@/components/common/AppStatusPill.vue'
 import { ref } from 'vue'
 
 const route = useRoute()
-const { t, tm, locale } = useI18n()
+const { t, locale } = useI18n()
 const { getBooking, cancelBooking } = useBookingStore()
 const toast = useToast()
 
@@ -33,14 +33,10 @@ const booking = computed(() => getBooking(String(route.params.ref ?? '')))
 const localeCode = computed(() => (locale.value === 'ar' ? 'ar-SA' : 'en-SA'))
 const money = (amount: number) => formatMoney(amount, localeCode.value)
 
-const roomName = computed(() => {
-  const current = booking.value
-  if (!current) return ''
-  return (tm(`rooms.list.${current.roomId}`) as unknown as { name: string }).name
-})
-const roomImage = computed(
-  () => rooms.find((room) => room.id === booking.value?.roomId)?.image ?? '',
-)
+const { roomName: roomLabel, roomImage: roomImageOf } = useRoomLookup()
+
+const roomName = computed(() => (booking.value ? roomLabel(booking.value.roomId) : ''))
+const roomImage = computed(() => (booking.value ? roomImageOf(booking.value.roomId) : ''))
 
 const cancelOpen = ref(false)
 
