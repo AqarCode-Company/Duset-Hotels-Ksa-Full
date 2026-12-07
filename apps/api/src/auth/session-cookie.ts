@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { CookieOptions } from 'express'
 
@@ -37,6 +38,18 @@ export const readCookie = (header: string | undefined, name: string): string | n
     }
   }
   return null
+}
+
+/**
+ * The Origin check both the guard and the sign-in routes use: a request that
+ * names an Origin must come from one on the allowlist. Setting a session cookie
+ * is a state change too, so sign-in and registration run this as well.
+ */
+export const assertAllowedOrigin = (origin: string | undefined, allowedOrigins: string[]): void => {
+  if (!origin || allowedOrigins.length === 0) return
+  if (!allowedOrigins.includes(origin)) {
+    throw new ForbiddenException('This origin is not allowed to sign in here')
+  }
 }
 
 export const cookieOptions = (config: SessionCookieConfig, maxAgeMs?: number): CookieOptions => ({

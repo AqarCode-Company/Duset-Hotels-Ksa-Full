@@ -6,6 +6,7 @@ import { AUTH_CONFIG, readAuthConfig } from './auth.config.js'
 import { AuthController } from './auth.controller.js'
 import { AuthService } from './auth.service.js'
 import { JwtAuthGuard } from './jwt-auth.guard.js'
+import { AttemptLimiter } from './attempt-limiter.js'
 import { PasswordService } from './password.service.js'
 
 /**
@@ -30,6 +31,7 @@ import { PasswordService } from './password.service.js'
   controllers: [AuthController],
   providers: [
     PasswordService,
+    AttemptLimiter,
     AuthService,
     JwtAuthGuard,
     {

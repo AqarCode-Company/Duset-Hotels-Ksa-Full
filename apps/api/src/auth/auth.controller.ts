@@ -16,32 +16,53 @@ import { CurrentUser } from './current-user.decorator.js'
 import { JwtAuthGuard, type RequestWithSession } from './jwt-auth.guard.js'
 import type { AuthenticatedUser } from './auth.types.js'
 import { fromAuthenticatedUser } from './auth.mapper.js'
-import { cookieOptions, csrfTokenFor } from './session-cookie.js'
+import { assertAllowedOrigin, cookieOptions, csrfTokenFor } from './session-cookie.js'
+import { AttemptLimiter } from './attempt-limiter.js'
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
+  /** Ten tries per quarter hour is far more than a person needs, and few enough
+   * that guessing is hopeless. Sign-in and registration count per address and
+   * email; the account endpoints count per session. */
+  private static readonly PASSWORD_LIMIT = 10
+  private static readonly PASSWORD_WINDOW_MS = 15 * 60 * 1000
+
   constructor(
     private readonly auth: AuthService,
     private readonly jwt: JwtService,
+    private readonly limiter: AttemptLimiter,
     @Inject(AUTH_CONFIG) private readonly config: AuthConfig,
   ) {}
+
+  private keyFor(request: RequestWithSession, email: string): string {
+    return `${request.ip ?? request.socket.remoteAddress ?? 'unknown'}|${email.trim().toLowerCase()}`
+  }
 
   @Post('register')
   @ApiOperation({ summary: 'Create a guest account and sign it in (sets the session cookie)' })
   async register(
     @Body() dto: RegisterDto,
+    @Req() request: RequestWithSession,
     @Res({ passthrough: true }) res: Response,
   ): Promise<RegisterResponse> {
+    this.guardPasswordAttempt(request, dto.email)
     const session = await this.auth.register(dto)
+    this.limiter.reset(this.keyFor(request, dto.email))
     return { user: session.user, csrfToken: this.startSession(res, session) }
   }
 
   @Post('login')
   @HttpCode(200)
   @ApiOperation({ summary: 'Sign in with email and password (sets the session cookie)' })
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response): Promise<LoginResponse> {
+  async login(
+    @Body() dto: LoginDto,
+    @Req() request: RequestWithSession,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<LoginResponse> {
+    this.guardPasswordAttempt(request, dto.email)
     const session = await this.auth.login(dto)
+    this.limiter.reset(this.keyFor(request, dto.email))
     return { user: session.user, csrfToken: this.startSession(res, session), signedInAt: session.signedInAt }
   }
 
@@ -76,8 +97,10 @@ export class AuthController {
   async changePassword(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ChangePasswordDto,
+    @Req() request: RequestWithSession,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ChangePasswordResponse> {
+    this.guardPasswordAttempt(request, user.email)
     const session = await this.auth.changePassword(user.id, dto)
     return { user: session.user, csrfToken: this.startSession(res, session) }
   }
@@ -90,8 +113,20 @@ export class AuthController {
   async changeEmail(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ChangeEmailDto,
+    @Req() request: RequestWithSession,
   ): Promise<ChangeEmailResponse> {
+    this.guardPasswordAttempt(request, user.email)
     return { user: await this.auth.changeEmail(user.id, dto) }
+  }
+
+  /** Origin check plus the password attempt limit, for every route that takes a password. */
+  private guardPasswordAttempt(request: RequestWithSession, email: string): void {
+    assertAllowedOrigin(request.headers.origin, this.config.allowedOrigins)
+    this.limiter.hit(
+      this.keyFor(request, email),
+      AuthController.PASSWORD_LIMIT,
+      AuthController.PASSWORD_WINDOW_MS,
+    )
   }
 
   /** Sets the httpOnly cookie and returns the CSRF token for the response body. */
