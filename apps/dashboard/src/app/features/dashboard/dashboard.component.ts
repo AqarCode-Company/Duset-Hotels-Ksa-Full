@@ -8,6 +8,7 @@ import { describeError } from '../../core/api/describe-error';
 import { CardComponent } from '../../shared/ui/card.component';
 import { LoadingSkeletonComponent } from '../../shared/ui/loading-skeleton.component';
 import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { DataRowComponent } from '../../shared/ui/data-row.component';
 
 interface Stat {
   label: string;
@@ -27,7 +28,7 @@ type Status = 'loading' | 'ready' | 'error';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, CardComponent, LoadingSkeletonComponent, PageHeaderComponent],
+  imports: [CommonModule, RouterLink, CardComponent, LoadingSkeletonComponent, PageHeaderComponent, DataRowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="animate-in space-y-6">
@@ -73,42 +74,40 @@ type Status = 'loading' | 'ready' | 'error';
         </section>
 
         <section class="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <article class="surface-card xl:col-span-2">
-            <div class="flex items-center justify-between">
+          <article class="dashboard-card xl:col-span-2">
+            <div class="flex items-center justify-between gap-3">
               <h2 class="font-display text-base font-bold text-[var(--ink)]">Content the API serves</h2>
-              <span class="rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              <span class="shrink-0 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                 Read only
               </span>
             </div>
             <ul class="mt-4 divide-y divide-[var(--line)]">
               @for (endpoint of endpoints; track endpoint.path) {
-                <li class="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p class="text-xs font-semibold text-[var(--ink)]">{{ endpoint.title }}</p>
-                    <p class="text-[11px] text-[var(--ink-muted)]">{{ endpoint.note }}</p>
-                  </div>
-                  <code class="rounded-lg bg-[var(--surface-muted)] px-2 py-1 text-[11px] font-semibold text-[var(--ink)]">
-                    {{ endpoint.path }}
-                  </code>
+                <li>
+                  <app-data-row [title]="endpoint.title" [note]="endpoint.note">
+                    <code class="rounded-lg bg-[var(--surface-muted)] px-2 py-1 text-[11px] font-semibold text-[var(--ink)]">
+                      {{ endpoint.path }}
+                    </code>
+                  </app-data-row>
                 </li>
               }
             </ul>
           </article>
 
-          <article class="surface-card">
+          <article class="dashboard-card">
             <h2 class="font-display text-base font-bold text-[var(--ink)]">Not wired yet</h2>
             <p class="mt-1 text-[11px] leading-5 text-[var(--ink-muted)]">
               These pages are kept in the repo as the style reference. They have no endpoint today, so they are out of
               routing and off the sidebar.
             </p>
-            <ul class="mt-4 flex flex-wrap gap-1.5">
+            <ul class="mt-4 flex flex-wrap gap-2">
               @for (parked of parkedPages; track parked) {
                 <li class="rounded-full border border-[var(--line)] px-2.5 py-1 text-[10px] font-semibold text-[var(--ink-muted)]">
                   {{ parked }}
                 </li>
               }
             </ul>
-            <p class="mt-4 rounded-xl bg-[var(--surface-muted)] px-3 py-2.5 text-[11px] leading-5 text-[var(--ink-muted)]">
+            <p class="mt-4 rounded-xl bg-[var(--surface-muted)] p-3 text-[11px] leading-5 text-[var(--ink-muted)]">
               Every page here needs a staff sign-in, and the session is an httpOnly cookie the API sets. Nothing on these
               pages is mocked: the counts and lists above are the live catalog.
             </p>

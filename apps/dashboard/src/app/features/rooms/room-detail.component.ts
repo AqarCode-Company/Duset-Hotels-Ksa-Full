@@ -77,7 +77,7 @@ type Status = 'loading' | 'ready' | 'error' | 'not-found';
               }
             </div>
 
-            <div class="surface-card">
+            <div class="dashboard-card">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p class="text-[11px] font-semibold text-[var(--ink-muted)]" dir="rtl">{{ room.nameAr }}</p>
@@ -98,7 +98,7 @@ type Status = 'loading' | 'ready' | 'error' | 'not-found';
               </ul>
             </div>
 
-            <div class="surface-card">
+            <div class="dashboard-card">
               <h2 class="font-display text-base font-bold text-[var(--ink)]">Included in this room</h2>
               <ul class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 @for (amenity of room.amenities; track amenity.slug) {
@@ -114,7 +114,7 @@ type Status = 'loading' | 'ready' | 'error' | 'not-found';
           </div>
 
           <aside class="space-y-5">
-            <div class="surface-card xl:sticky xl:top-24">
+            <div class="dashboard-card xl:sticky xl:top-24">
               <p class="eyebrow">Nightly rate</p>
               <p class="mt-2 font-display text-3xl font-extrabold tracking-[-0.04em] text-[var(--ink)]">
                 {{ price() }}
@@ -136,7 +136,7 @@ type Status = 'loading' | 'ready' | 'error' | 'not-found';
                   <dd class="font-semibold text-[var(--ink)]">{{ room.gallery.length }}</dd>
                 </div>
               </dl>
-              <p class="mt-4 rounded-xl bg-[var(--surface-muted)] px-3 py-2.5 text-[11px] leading-5 text-[var(--ink-muted)]">
+              <p class="mt-4 rounded-xl bg-[var(--surface-muted)] p-3 text-[11px] leading-5 text-[var(--ink-muted)]">
                 VAT and promo codes are booking rules in the web app, not catalog content, so they are not shown here.
               </p>
               <a routerLink="/rooms" class="btn-secondary mt-4 w-full justify-center">
