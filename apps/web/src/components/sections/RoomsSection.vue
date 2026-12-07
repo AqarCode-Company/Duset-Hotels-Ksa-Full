@@ -2,8 +2,9 @@
 import { ArrowUpRight } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import SectionHeading from '@/components/common/SectionHeading.vue'
+import CatalogState from '@/components/common/CatalogState.vue'
 import RoomCard from '@/features/rooms/components/RoomCard.vue'
-import { rooms } from '@/features/rooms/data/rooms'
+import { catalog, loadRooms } from '@/features/catalog/catalog.store'
 
 const { t } = useI18n()
 </script>
@@ -20,8 +21,17 @@ const { t } = useI18n()
           class="icon-flip transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
       /></RouterLink>
     </div>
-    <div class="mt-12 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-      <RoomCard v-for="room in rooms" :key="room.id" :room="room" />
-    </div>
+    <CatalogState
+      class="mt-12 block"
+      :status="catalog.rooms.status"
+      :error="catalog.rooms.error"
+      :empty="!catalog.rooms.data.length"
+      :skeleton="4"
+      @retry="loadRooms(true)"
+    >
+      <div class="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+        <RoomCard v-for="room in catalog.rooms.data" :key="room.id" :room="room" />
+      </div>
+    </CatalogState>
   </section>
 </template>

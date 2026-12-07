@@ -21,5 +21,13 @@
   "status": {
     "loading": "Loading…",
     "twentyFourSeven": "24hrs"
+  },
+  "catalog": {
+    "loading": "Loading content…",
+    "errorTitle": "We couldn’t load this content",
+    "errorBody": "The hotel’s content service didn’t answer. Check your connection and try again.",
+    "retry": "Try again",
+    "empty": "There is nothing to show here yet.",
+    "notFound": "That room could not be found."
   }
 }

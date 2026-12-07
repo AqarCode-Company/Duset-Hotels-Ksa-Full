@@ -1,18 +1,26 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, X, Expand } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { galleryCategories } from '@/data/gallery'
 import AppPageHeader from '@/components/common/AppPageHeader.vue'
+import CatalogState from '@/components/common/CatalogState.vue'
+import { useLocalized } from '@/i18n/localized'
+import { catalog, loadGallery } from '@/features/catalog/catalog.store'
 
 const { t } = useI18n()
-const activeCategory = ref(galleryCategories[0].id)
+const { pick } = useLocalized()
+
+const activeCategory = ref('')
 const lightboxIndex = ref<number | null>(null)
 
-const activeImages = computed(
-  () => galleryCategories.find((category) => category.id === activeCategory.value)?.images ?? [],
+const categories = computed(() => catalog.gallery.data)
+const activeCategoryData = computed(
+  () => categories.value.find((category) => category.slug === activeCategory.value) ?? categories.value[0],
 )
-const activeCategoryLabel = computed(() => t(`gallery.categories.${activeCategory.value}`))
+const activeImages = computed(() => activeCategoryData.value?.images.map((image) => image.url) ?? [])
+const activeCategoryLabel = computed(() =>
+  activeCategoryData.value ? pick(activeCategoryData.value.nameEn, activeCategoryData.value.nameAr) : '',
+)
 const gridClass = computed(() => {
   const n = activeImages.value.length
   const sm =
@@ -20,6 +28,17 @@ const gridClass = computed(() => {
   return `grid grid-cols-2 gap-3 sm:gap-4 ${sm}`
 })
 const isLastFullWidth = computed(() => activeImages.value.length % 2 === 1)
+
+// Keep the selected tab valid when the categories arrive (or change).
+watch(
+  categories,
+  (list) => {
+    if (!list.some((category) => category.slug === activeCategory.value)) {
+      activeCategory.value = list[0]?.slug ?? ''
+    }
+  },
+  { immediate: true },
+)
 
 const openLightbox = (index: number) => {
   lightboxIndex.value = index
@@ -48,46 +67,54 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     <AppPageHeader :eyebrow="t('gallery.eyebrow')" :title="t('gallery.title')" :description="t('gallery.subline')" />
 
     <section class="container-shell pt-10">
-      <div class="flex flex-wrap gap-2 border-b border-border pb-5" role="tablist" :aria-label="t('gallery.ariaCategory')">
-        <button
-          v-for="category in galleryCategories"
-          :key="category.id"
-          role="tab"
-          :aria-selected="activeCategory === category.id"
-          class="rounded-full border px-4 py-2.5 text-xs font-bold transition duration-300"
-          :class="
-            activeCategory === category.id
-              ? 'border-accent bg-accent text-accent-foreground'
-              : 'border-border bg-card text-foreground/75 hover:border-accent/50 hover:text-foreground'
-          "
-          @click="activeCategory = category.id"
-        >
-          {{ t(`gallery.categories.${category.id}`) }}
-          <span class="ml-1 opacity-60">{{ category.images.length }}</span>
-        </button>
-      </div>
+      <CatalogState
+        :status="catalog.gallery.status"
+        :error="catalog.gallery.error"
+        :empty="!categories.length"
+        :skeleton="8"
+        @retry="loadGallery(true)"
+      >
+        <div class="flex flex-wrap gap-2 border-b border-border pb-5" role="tablist" :aria-label="t('gallery.ariaCategory')">
+          <button
+            v-for="category in categories"
+            :key="category.slug"
+            role="tab"
+            :aria-selected="activeCategoryData?.slug === category.slug"
+            class="rounded-full border px-4 py-2.5 text-xs font-bold transition duration-300"
+            :class="
+              activeCategoryData?.slug === category.slug
+                ? 'border-accent bg-accent text-accent-foreground'
+                : 'border-border bg-card text-foreground/75 hover:border-accent/50 hover:text-foreground'
+            "
+            @click="activeCategory = category.slug"
+          >
+            {{ pick(category.nameEn, category.nameAr) }}
+            <span class="ml-1 opacity-60">{{ category.images.length }}</span>
+          </button>
+        </div>
 
-      <div class="mt-8" :class="gridClass">
-        <button
-          v-for="(image, index) in activeImages"
-          :key="image"
-          class="group relative aspect-[4/3] overflow-hidden rounded-2xl bg-secondary"
-          :class="isLastFullWidth && index === activeImages.length - 1 ? 'col-span-2 sm:col-span-1' : ''"
-          :aria-label="t('gallery.openFullscreen', { index: index + 1 })"
-          @click="openLightbox(index)"
-        >
-          <img
-            :src="image"
-            :alt="t('gallery.photoAlt', { category: activeCategoryLabel, index: index + 1 })"
-            class="h-full w-full object-cover transition duration-700 ease-premium group-hover:scale-105"
-            loading="lazy"
-          />
-          <span
-            class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur transition duration-300 group-hover:opacity-100"
-            ><Expand :size="15"
-          /></span>
-        </button>
-      </div>
+        <div class="mt-8" :class="gridClass">
+          <button
+            v-for="(image, index) in activeImages"
+            :key="image"
+            class="group relative aspect-[4/3] overflow-hidden rounded-2xl bg-secondary"
+            :class="isLastFullWidth && index === activeImages.length - 1 ? 'col-span-2 sm:col-span-1' : ''"
+            :aria-label="t('gallery.openFullscreen', { index: index + 1 })"
+            @click="openLightbox(index)"
+          >
+            <img
+              :src="image"
+              :alt="t('gallery.photoAlt', { category: activeCategoryLabel, index: index + 1 })"
+              class="h-full w-full object-cover transition duration-700 ease-premium group-hover:scale-105"
+              loading="lazy"
+            />
+            <span
+              class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur transition duration-300 group-hover:opacity-100"
+              ><Expand :size="15"
+            /></span>
+          </button>
+        </div>
+      </CatalogState>
     </section>
 
     <Teleport to="body">
