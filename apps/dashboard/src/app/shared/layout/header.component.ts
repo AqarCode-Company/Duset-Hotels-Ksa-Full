@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { SidebarService } from '../../services/sidebar.service';
+import { AuthService } from '../../core/api/auth.service';
 import { TooltipComponent } from '../ui/tooltip.component';
 
 @Component({
@@ -36,6 +37,9 @@ import { TooltipComponent } from '../ui/tooltip.component';
           <a routerLink="/rooms" class="hidden rounded-full px-3 py-2 text-xs font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] sm:block">
             Rooms
           </a>
+          <a routerLink="/bookings" class="hidden rounded-full px-3 py-2 text-xs font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] sm:block">
+            Bookings
+          </a>
 
           <div class="mx-1 hidden h-7 w-px bg-[var(--line)] sm:block"></div>
 
@@ -49,9 +53,26 @@ import { TooltipComponent } from '../ui/tooltip.component';
             </button>
           </app-tooltip>
 
-          <span class="rounded-full border border-[var(--line)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-            Content build
-          </span>
+          @if (auth.signedIn()) {
+            <div class="flex items-center gap-2 rounded-full border border-[var(--line)] py-1 pl-3 pr-1">
+              <span class="hidden max-w-[12rem] truncate text-[11px] font-semibold text-[var(--ink)] sm:block">
+                {{ auth.user()?.email }}
+              </span>
+              @if (auth.isStaff()) {
+                <span class="rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-[var(--brand-dark)]">
+                  Staff
+                </span>
+              }
+              <button
+                type="button"
+                (click)="signOut()"
+                class="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]">
+                Sign out
+              </button>
+            </div>
+          } @else {
+            <a routerLink="/sign-in" class="btn-primary !px-4 !py-2 !text-xs">Sign in</a>
+          }
         </div>
       </div>
     </header>
@@ -59,6 +80,8 @@ import { TooltipComponent } from '../ui/tooltip.component';
 })
 export class HeaderComponent {
   private readonly sidebarService = inject(SidebarService);
+  private readonly router = inject(Router);
+  readonly auth = inject(AuthService);
 
   readonly isDarkMode = signal(this.getInitialDarkMode());
 
@@ -75,6 +98,11 @@ export class HeaderComponent {
 
   toggleDarkMode(): void {
     this.isDarkMode.update((value) => !value);
+  }
+
+  signOut(): void {
+    this.auth.signOut();
+    void this.router.navigate(['/sign-in']);
   }
 
   private getInitialDarkMode(): boolean {
