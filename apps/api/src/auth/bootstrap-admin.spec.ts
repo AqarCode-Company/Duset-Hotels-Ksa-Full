@@ -82,8 +82,14 @@ describe('bootstrapAdmin', () => {
 
   it('error messages never contain the password', async () => {
     const { store } = fakeStore()
-    const attempt = bootstrapAdmin(store, passwords, { email: 'admin@duset.test', password: 'tiny-pass' })
-    await expect(attempt).rejects.toBeInstanceOf(AdminBootstrapError)
-    await expect(attempt).rejects.toSatisfy((error: Error) => !error.message.includes('tiny-pass'))
+    const error: unknown = await bootstrapAdmin(store, passwords, {
+      email: 'admin@duset.test',
+      password: 'tiny-pass',
+    }).then(
+      () => null,
+      (thrown: unknown) => thrown,
+    )
+    expect(error).toBeInstanceOf(AdminBootstrapError)
+    expect((error as Error).message).not.toContain('tiny-pass')
   })
 })

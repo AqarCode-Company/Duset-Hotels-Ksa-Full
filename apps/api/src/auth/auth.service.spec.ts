@@ -127,13 +127,20 @@ describe('AuthService', () => {
   it('answers a wrong password and an unknown email the same way', async () => {
     await service.register({ name: 'Noura', email: 'noura@example.com', password: 'correct horse' })
 
-    const wrongPassword = service.login({ email: 'noura@example.com', password: 'wrong horse' })
-    const unknownEmail = service.login({ email: 'nobody@example.com', password: 'correct horse' })
-
-    await expect(wrongPassword).rejects.toBeInstanceOf(UnauthorizedException)
-    await expect(unknownEmail).rejects.toBeInstanceOf(UnauthorizedException)
-    await expect(wrongPassword).rejects.toThrow('Invalid email or password')
-    await expect(unknownEmail).rejects.toThrow('Invalid email or password')
+    // One at a time: two promises started together can reject before either is
+    // awaited, and Node reports that as an unhandled rejection.
+    await expect(service.login({ email: 'noura@example.com', password: 'wrong horse' })).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    )
+    await expect(service.login({ email: 'noura@example.com', password: 'wrong horse' })).rejects.toThrow(
+      'Invalid email or password',
+    )
+    await expect(service.login({ email: 'nobody@example.com', password: 'correct horse' })).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    )
+    await expect(service.login({ email: 'nobody@example.com', password: 'correct horse' })).rejects.toThrow(
+      'Invalid email or password',
+    )
   })
 
   it('reads the account back for the guard, with its role', async () => {
