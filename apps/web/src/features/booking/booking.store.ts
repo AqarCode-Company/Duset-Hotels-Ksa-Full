@@ -126,7 +126,12 @@ export const useBookingStore = () => {
       const list = await bookingsApi.listBookings(token)
       // The session changed while the list was in flight; the answer is not ours.
       if (auth.token.value !== token) return
-      bookings.value = list
+      // A cancellation the guest just made is newer than a list reply that was
+      // already in flight: cancellation is final, so it wins over 'confirmed'.
+      bookings.value = list.map((item) => {
+        const local = bookings.value.find((booking) => booking.id === item.id)
+        return local?.status === 'cancelled' && item.status !== 'cancelled' ? local : item
+      })
       owner.value = currentOwner()
       status.value = 'ready'
     } catch (cause) {
@@ -142,6 +147,9 @@ export const useBookingStore = () => {
   const createBooking = async (input: CreateBookingRequest): Promise<Booking> => {
     const token = requireToken()
     const booking = await bookingsApi.createBooking(input, token)
+    // A reply to a session that has already ended must not land in the cache
+    // the next guest is filling.
+    if (auth.token.value !== token) return booking
     ownsCache()
     bookings.value = [booking, ...bookings.value.filter((item) => item.id !== booking.id)]
     owner.value = currentOwner()
@@ -160,6 +168,7 @@ export const useBookingStore = () => {
       endedSession(cause)
       throw cause
     }
+    if (auth.token.value !== token) return updated
     ownsCache()
     bookings.value = bookings.value.map((booking) => (booking.id === id ? updated : booking))
     return updated

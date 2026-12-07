@@ -244,6 +244,62 @@ describe('useBookingStore', () => {
     expect(fetchMock).toHaveBeenLastCalledWith('/api/bookings/DUS-TK4598/cancel', expect.objectContaining({ method: 'POST' }))
   })
 
+  it('keeps a cancellation that a later list reply still reports as confirmed', async () => {
+    signIn()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ bookings: [booking()] }))
+      .mockResolvedValueOnce(jsonResponse({ booking: booking({ status: 'cancelled' }) }))
+      .mockResolvedValueOnce(jsonResponse({ bookings: [booking()] }))
+    vi.stubGlobal('fetch', fetchMock)
+    const { useBookingStore } = await import('../booking.store')
+
+    const store = useBookingStore()
+    await store.load()
+    await store.cancelBooking('DUS-TK4598')
+    await store.load(true)
+
+    expect(store.getBooking('DUS-TK4598')?.status).toBe('cancelled')
+  })
+
+  it('ignores a booking reply that arrives after the session ended', async () => {
+    signIn()
+    let release: (response: Response) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) =>
+        init?.method === 'POST'
+          ? new Promise<Response>((resolve) => {
+              release = resolve
+            })
+          : Promise.resolve(jsonResponse({ bookings: [] })),
+      ),
+    )
+    const { useBookingStore } = await import('../booking.store')
+    const { useAuth } = await import('../../auth/useAuth')
+
+    const store = useBookingStore()
+    const pending = store.createBooking({
+      roomId: 'executive-two-bed-room',
+      checkIn: '2027-01-05',
+      checkOut: '2027-01-08',
+      adults: 2,
+      children: 0,
+      guestName: 'Noura',
+      email: 'noura@example.com',
+      phone: '+966500000000',
+      arrivalTime: '14:00',
+      requests: '',
+      promo: null,
+    })
+    useAuth().signOut()
+    release(jsonResponse({ booking: booking() }, 201))
+    await pending
+
+    expect(store.bookings.value).toHaveLength(0)
+    expect(store.getBooking('DUS-TK4598')).toBeUndefined()
+  })
+
   it('refuses to create a reservation without a session', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

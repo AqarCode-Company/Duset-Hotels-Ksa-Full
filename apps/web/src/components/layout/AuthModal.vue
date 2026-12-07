@@ -71,7 +71,12 @@ const submit = async () => {
 
   submitting.value = false
   emit('close')
-  router.push({ name: 'dashboard-overview' })
+  // Return to the page that asked for a session (a room the guest picked, a
+  // booking they were making), and only otherwise to the dashboard.
+  const returnTo = window.sessionStorage.getItem('duset-return-to')
+  window.sessionStorage.removeItem('duset-return-to')
+  if (returnTo) void router.push(returnTo)
+  else void router.push({ name: 'dashboard-overview' })
 }
 
 const switchMode = (next: 'signin' | 'register') => {

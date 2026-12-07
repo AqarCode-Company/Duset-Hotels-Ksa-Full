@@ -149,7 +149,12 @@ router.beforeEach((to) => {
   if (to.meta.requiresAuth) {
     const { isAuthenticated } = useAuth()
     if (!isAuthenticated.value) {
-      if (typeof window !== 'undefined') window.sessionStorage.setItem('duset-open-auth', '1')
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem('duset-open-auth', '1')
+        // Coming back from sign-in should land on the page they asked for, not
+        // on the dashboard: a guest who picked a room keeps those choices.
+        window.sessionStorage.setItem('duset-return-to', to.fullPath)
+      }
       return { path: '/', query: { auth: 'required' } }
     }
   }

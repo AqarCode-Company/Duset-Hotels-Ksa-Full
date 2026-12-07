@@ -33,6 +33,7 @@ watch(
   ([signedIn, requiresAuth]) => {
     if (requiresAuth && !signedIn) {
       window.sessionStorage.setItem('duset-open-auth', '1')
+      window.sessionStorage.setItem('duset-return-to', route.fullPath)
       void router.replace({ path: '/', query: { auth: 'required' } })
     }
   },
