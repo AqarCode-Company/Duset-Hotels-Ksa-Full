@@ -25,3 +25,4 @@ export { ToggleComponent } from './toggle.component';
 export { SearchBarComponent } from './search-bar.component';
 export { PageHeaderComponent } from './page-header.component';
 export { ListComponent, type ListItem } from './list.component';
+export { DataRowComponent } from './data-row.component';

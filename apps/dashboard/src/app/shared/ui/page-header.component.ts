@@ -16,8 +16,8 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-      <div class="min-w-0">
+    <section class="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
+      <div class="min-w-0 xl:flex-1">
         <p class="eyebrow mb-2">{{ eyebrow }}</p>
         <h1 class="page-heading">{{ title }}</h1>
         @if (subtitle) {
