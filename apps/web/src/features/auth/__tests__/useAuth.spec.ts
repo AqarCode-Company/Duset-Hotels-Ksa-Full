@@ -11,9 +11,9 @@ describe('useAuth', () => {
     window.localStorage.clear()
   })
 
-  it('stores the token the API returns and keeps the account', async () => {
+  it('keeps the account and the CSRF token, and never stores a session token', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse({ user: account, token: 'jwt-1', signedInAt: 123 }, 200),
+      jsonResponse({ user: account, csrfToken: 'csrf-1', signedInAt: 123 }, 200),
     )
     vi.stubGlobal('fetch', fetchMock)
     const { useAuth } = await import('../useAuth')
@@ -22,10 +22,16 @@ describe('useAuth', () => {
     await expect(auth.signIn('Noura@Example.com', 'secret123')).resolves.toEqual({ ok: true })
 
     expect(auth.user.value?.email).toBe('noura@example.com')
-    expect(auth.token.value).toBe('jwt-1')
+    expect(auth.sessionId.value).toBeTruthy()
     expect(auth.isAuthenticated.value).toBe(true)
-    expect(JSON.parse(window.localStorage.getItem('duset-auth') ?? '{}').token).toBe('jwt-1')
-    expect(fetchMock).toHaveBeenCalledWith('/api/auth/login', expect.objectContaining({ method: 'POST' }))
+    const stored = JSON.parse(window.localStorage.getItem('duset-auth') ?? '{}')
+    expect(stored.user.email).toBe('noura@example.com')
+    expect(stored).not.toHaveProperty('token')
+    expect(window.localStorage.getItem('duset-auth')).not.toContain('csrf-1')
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/login',
+      expect.objectContaining({ method: 'POST', credentials: 'include' }),
+    )
   })
 
   it('reports a refused sign-in instead of signing anyone in', async () => {
@@ -60,7 +66,7 @@ describe('useAuth', () => {
   it('drops a stored session the API no longer accepts', async () => {
     window.localStorage.setItem(
       'duset-auth',
-      JSON.stringify({ user: account, token: 'stale', signedInAt: 1 }),
+      JSON.stringify({ user: account, signedInAt: 1 }),
     )
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ message: 'Unauthorized' }, 401)))
     const { useAuth } = await import('../useAuth')
@@ -75,21 +81,25 @@ describe('useAuth', () => {
   it('does not resurrect a session signed out while the refresh was in flight', async () => {
     window.localStorage.setItem(
       'duset-auth',
-      JSON.stringify({ user: account, token: 'jwt-1', signedInAt: 1 }),
+      JSON.stringify({ user: account, signedInAt: 1 }),
     )
     let release: (response: Response) => void = () => {}
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => new Promise<Response>((resolve) => {
-        release = resolve
-      })),
+      vi.fn((url: string) =>
+        url.endsWith('/api/auth/logout')
+          ? Promise.resolve(new Response(null, { status: 204 }))
+          : new Promise<Response>((resolve) => {
+              release = resolve
+            }),
+      ),
     )
     const { useAuth } = await import('../useAuth')
 
     const auth = useAuth()
     const pending = auth.refreshSession()
     auth.signOut()
-    release(jsonResponse({ user: { ...account, name: 'Noura A.' } }))
+    release(jsonResponse({ user: { ...account, name: 'Noura A.' }, csrfToken: 'csrf-2' }))
     await pending
 
     expect(auth.isAuthenticated.value).toBe(false)
@@ -98,7 +108,7 @@ describe('useAuth', () => {
 
   it('tells the account caches when the session ends', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse({ user: account, token: 'jwt-1', signedInAt: 123 }, 200),
+      jsonResponse({ user: account, csrfToken: 'csrf-1', signedInAt: 123 }, 200),
     )
     vi.stubGlobal('fetch', fetchMock)
     const { useAuth, onSessionEnd } = await import('../useAuth')
@@ -130,5 +140,33 @@ describe('useAuth', () => {
       reason: 'weak-password',
     })
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('removes the bearer token an older version left in storage', async () => {
+    window.localStorage.setItem(
+      'duset-auth',
+      JSON.stringify({ user: account, token: 'old-jwt', signedInAt: 1 }),
+    )
+    const { useAuth } = await import('../useAuth')
+
+    expect(useAuth().isAuthenticated.value).toBe(true)
+    expect(window.localStorage.getItem('duset-auth')).not.toContain('old-jwt')
+  })
+
+  it('asks the API to clear the session cookie when the guest signs out', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ user: account, csrfToken: 'csrf-1', signedInAt: 123 }, 200),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const { useAuth } = await import('../useAuth')
+
+    const auth = useAuth()
+    await auth.signIn('noura@example.com', 'secret123')
+    auth.signOut()
+
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/auth/logout',
+      expect.objectContaining({ method: 'POST', credentials: 'include' }),
+    )
   })
 })

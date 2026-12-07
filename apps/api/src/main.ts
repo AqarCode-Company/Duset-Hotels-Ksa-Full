@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config'
 import { NestFactory } from '@nestjs/core'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { AppModule } from './app.module.js'
+import { parseAllowedOrigins } from './auth/cors-origins.js'
 
 /**
  * helmet 8 types its entry with a named default (`helmet as default`); the 7.x
@@ -30,26 +31,23 @@ async function bootstrap(): Promise<void> {
   // An empty or blank PORT would otherwise parse to 0 and bind a random port.
   const port = Number((config.get<string>('PORT') ?? '').trim() || 3000)
 
-  // CORS_ORIGIN is a comma-separated allowlist of origins. With credentials
-  // enabled, a wildcard would let any site call the API with a visitor's
-  // cookies, so an unset (or wildcard-only) value means no CORS at all:
-  // the API then answers same-origin requests only.
-  const configuredOrigins = (config.get<string>('CORS_ORIGIN') ?? '')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0)
-  // A trailing slash never matches the browser's Origin header, so drop it.
-  const allowedOrigins = configuredOrigins
-    .filter((origin) => origin !== '*')
-    .map((origin) => origin.replace(/\/+$/, ''))
+  // CORS_ORIGIN is a comma-separated allowlist of origins. The session is a
+  // cookie, so a wildcard would let any site call the API with a visitor's
+  // credentials; it is ignored. An unset value means no CORS at all: the API
+  // then answers same-origin requests only.
+  const { origins: allowedOrigins, hadWildcard } = parseAllowedOrigins(config.get<string>('CORS_ORIGIN'))
 
-  if (allowedOrigins.length !== configuredOrigins.length) {
+  if (hadWildcard) {
     console.warn('CORS_ORIGIN contains "*", which cannot be combined with credentials; ignoring it.')
   }
 
   app.use((await loadHelmet())())
   if (allowedOrigins.length > 0) {
-    app.enableCors({ origin: allowedOrigins, credentials: true })
+    app.enableCors({
+      origin: allowedOrigins,
+      credentials: true,
+      allowedHeaders: ['Content-Type', 'Accept', 'X-CSRF-Token'],
+    })
     console.log(`CORS enabled with credentials for: ${allowedOrigins.join(', ')}`)
   } else {
     app.enableCors({ origin: false })

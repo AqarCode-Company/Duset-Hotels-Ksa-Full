@@ -1,13 +1,23 @@
 import { ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import { randomBytes } from 'node:crypto'
-import type { LoginResponse, RegisterResponse } from '@duset/shared'
+import type { AuthUser } from '@duset/shared'
 import { PrismaService } from '../prisma/prisma.service.js'
 import { AUTH_CONFIG, type AuthConfig } from './auth.config.js'
 import type { LoginDto, RegisterDto } from './auth.dto.js'
 import { toAuthUser } from './auth.mapper.js'
 import type { AuthenticatedUser } from './auth.types.js'
 import { PasswordService } from './password.service.js'
+
+/**
+ * What sign-in and registration produce. The token never reaches the response
+ * body: the controller puts it in an httpOnly cookie.
+ */
+export interface IssuedSession {
+  user: AuthUser
+  token: string
+  signedInAt: number
+}
 
 /** The one message a failed sign-in gets, so it never says which half was wrong. */
 const BAD_CREDENTIALS = 'Invalid email or password'
@@ -25,7 +35,7 @@ export class AuthService {
     @Inject(AUTH_CONFIG) private readonly config: AuthConfig,
   ) {}
 
-  async register(dto: RegisterDto): Promise<RegisterResponse> {
+  async register(dto: RegisterDto): Promise<IssuedSession> {
     const email = dto.email.trim().toLowerCase()
 
     const existing = await this.prisma.user.findUnique({ where: { email } })
@@ -43,10 +53,14 @@ export class AuthService {
       },
     })
 
-    return { user: toAuthUser(user), token: await this.sign(user.id, user.email, user.role) }
+    return {
+      user: toAuthUser(user),
+      token: await this.sign(user.id, user.email, user.role),
+      signedInAt: Date.now(),
+    }
   }
 
-  async login(dto: LoginDto): Promise<LoginResponse> {
+  async login(dto: LoginDto): Promise<IssuedSession> {
     const email = dto.email.trim().toLowerCase()
     const user = await this.prisma.user.findUnique({ where: { email } })
 

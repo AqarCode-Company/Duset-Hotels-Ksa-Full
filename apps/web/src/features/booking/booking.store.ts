@@ -79,10 +79,11 @@ export const promoCodes = Object.keys(PROMO_CODES)
 export const useBookingStore = () => {
   const auth = useAuth()
 
-  const requireToken = (): string => {
-    const token = auth.token.value
-    if (!token) throw new ApiError('Sign in to manage your bookings', 401)
-    return token
+  /** The id of the sign-in a request starts under; a reply is dropped if it changed. */
+  const requireSession = (): string => {
+    const session = auth.sessionId.value
+    if (!session) throw new ApiError('Sign in to manage your bookings', 401)
+    return session
   }
 
   /**
@@ -101,7 +102,7 @@ export const useBookingStore = () => {
     return true
   }
 
-  /** The API refused the token, so end the session instead of showing its error. */
+  /** The API refused the session, so end the session instead of showing its error. */
   const endedSession = (cause: unknown): boolean => {
     if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403)) {
       auth.signOut()
@@ -112,8 +113,8 @@ export const useBookingStore = () => {
 
   /** Loads the signed-in guest's reservations. Safe to call from every page. */
   const load = async (force = false): Promise<void> => {
-    const token = auth.token.value
-    if (!token) {
+    const session = auth.sessionId.value
+    if (!session) {
       clearCache()
       return
     }
@@ -123,9 +124,9 @@ export const useBookingStore = () => {
     status.value = 'loading'
     error.value = ''
     try {
-      const list = await bookingsApi.listBookings(token)
+      const list = await bookingsApi.listBookings()
       // The session changed while the list was in flight; the answer is not ours.
-      if (auth.token.value !== token) return
+      if (auth.sessionId.value !== session) return
       // A cancellation the guest just made is newer than a list reply that was
       // already in flight: cancellation is final, so it wins over 'confirmed'.
       bookings.value = list.map((item) => {
@@ -135,7 +136,7 @@ export const useBookingStore = () => {
       owner.value = currentOwner()
       status.value = 'ready'
     } catch (cause) {
-      if (auth.token.value !== token) return
+      if (auth.sessionId.value !== session) return
       if (endedSession(cause)) return
       error.value = describe(cause, 'Could not load your bookings')
       status.value = 'error'
@@ -145,11 +146,11 @@ export const useBookingStore = () => {
   const refresh = () => load(true)
 
   const createBooking = async (input: CreateBookingRequest): Promise<Booking> => {
-    const token = requireToken()
-    const booking = await bookingsApi.createBooking(input, token)
+    const session = requireSession()
+    const booking = await bookingsApi.createBooking(input)
     // A reply to a session that has already ended must not land in the cache
     // the next guest is filling.
-    if (auth.token.value !== token) return booking
+    if (auth.sessionId.value !== session) return booking
     ownsCache()
     bookings.value = [booking, ...bookings.value.filter((item) => item.id !== booking.id)]
     owner.value = currentOwner()
@@ -160,15 +161,15 @@ export const useBookingStore = () => {
   }
 
   const cancelBooking = async (id: string): Promise<Booking> => {
-    const token = requireToken()
+    const session = requireSession()
     let updated: Booking
     try {
-      updated = await bookingsApi.cancelBooking(id, token)
+      updated = await bookingsApi.cancelBooking(id)
     } catch (cause) {
       endedSession(cause)
       throw cause
     }
-    if (auth.token.value !== token) return updated
+    if (auth.sessionId.value !== session) return updated
     ownsCache()
     bookings.value = bookings.value.map((booking) => (booking.id === id ? updated : booking))
     return updated
@@ -177,14 +178,14 @@ export const useBookingStore = () => {
   /** Fetches one reservation the list may not have (a fresh page load). */
   const loadBooking = async (id: string): Promise<Booking | null> => {
     // Without a session there is nothing to show, cached or not.
-    const token = auth.token.value
-    if (!token) return null
+    const session = auth.sessionId.value
+    if (!session) return null
     ownsCache()
     const cached = bookings.value.find((booking) => booking.id === id)
     if (cached) return cached
     try {
-      const booking = await bookingsApi.fetchBooking(id, token)
-      if (auth.token.value !== token) return null
+      const booking = await bookingsApi.fetchBooking(id)
+      if (auth.sessionId.value !== session) return null
       bookings.value = [booking, ...bookings.value.filter((item) => item.id !== booking.id)]
       return booking
     } catch (cause) {

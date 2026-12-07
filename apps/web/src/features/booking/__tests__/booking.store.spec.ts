@@ -32,7 +32,6 @@ const signIn = () => {
     'duset-auth',
     JSON.stringify({
       user: { name: 'Noura', email: 'noura@example.com', phone: '', memberSince: 1 },
-      token: 'jwt-1',
       signedInAt: 1,
     }),
   )
@@ -56,7 +55,7 @@ describe('useBookingStore', () => {
     expect(store.status.value).toBe('ready')
     expect(store.bookings.value.map((item) => item.id)).toEqual(['DUS-TK4598'])
     expect(fetchMock).toHaveBeenCalledWith('/api/bookings?scope=mine', expect.objectContaining({
-      headers: expect.objectContaining({ Authorization: 'Bearer jwt-1' }),
+      credentials: 'include',
     }))
   })
 
@@ -143,15 +142,18 @@ describe('useBookingStore', () => {
   it('never shows a cached reservation to the next account on the same browser', async () => {
     signIn()
     const sara = { name: 'Sara', email: 'sara@example.com', phone: '', memberSince: 2 }
-    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    // The browser decides which account a request belongs to by its cookie;
+    // here that is whoever signed in last.
+    let cookieOwner = 'noura'
+    const fetchMock = vi.fn(async (url: string) => {
       if (url.endsWith('/api/auth/login')) {
-        return jsonResponse({ user: sara, token: 'jwt-2', signedInAt: 2 })
+        cookieOwner = 'sara'
+        return jsonResponse({ user: sara, csrfToken: 'csrf-2', signedInAt: 2 })
       }
-      const headers = (init?.headers ?? {}) as Record<string, string>
       if (url.includes('/api/bookings?scope=mine')) {
         return jsonResponse({
           bookings:
-            headers.Authorization === 'Bearer jwt-2'
+            cookieOwner === 'sara'
               ? [booking({ id: 'DUS-SARA01', email: 'sara@example.com' })]
               : [booking()],
         })
@@ -187,7 +189,7 @@ describe('useBookingStore', () => {
     await expect(store.loadBooking('DUS-TK4598')).resolves.toBeNull()
   })
 
-  it('signs the guest out when the API rejects the token', async () => {
+  it('signs the guest out when the API rejects the session', async () => {
     signIn()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ message: 'Unauthorized' }, 401)))
     const { useBookingStore } = await import('../booking.store')
@@ -267,8 +269,10 @@ describe('useBookingStore', () => {
     let release: (response: Response) => void = () => {}
     vi.stubGlobal(
       'fetch',
-      vi.fn((_url: string, init?: RequestInit) =>
-        init?.method === 'POST'
+      vi.fn((url: string, init?: RequestInit) =>
+        url.endsWith('/api/auth/logout')
+          ? Promise.resolve(new Response(null, { status: 204 }))
+          : init?.method === 'POST'
           ? new Promise<Response>((resolve) => {
               release = resolve
             })

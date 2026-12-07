@@ -1,36 +1,72 @@
-import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common'
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger'
+import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from '@nestjs/common'
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger'
+import { JwtService } from '@nestjs/jwt'
+import type { Response } from 'express'
 import type { GetMeResponse, LoginResponse, RegisterResponse } from '@duset/shared'
-import { AuthService } from './auth.service.js'
+import { AUTH_CONFIG, type AuthConfig } from './auth.config.js'
+import { AuthService, type IssuedSession } from './auth.service.js'
 import { LoginDto, RegisterDto } from './auth.dto.js'
 import { CurrentUser } from './current-user.decorator.js'
-import { JwtAuthGuard } from './jwt-auth.guard.js'
+import { JwtAuthGuard, type RequestWithSession } from './jwt-auth.guard.js'
 import type { AuthenticatedUser } from './auth.types.js'
 import { fromAuthenticatedUser } from './auth.mapper.js'
+import { cookieOptions, csrfTokenFor } from './session-cookie.js'
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly jwt: JwtService,
+    @Inject(AUTH_CONFIG) private readonly config: AuthConfig,
+  ) {}
 
   @Post('register')
-  @ApiOperation({ summary: 'Create a guest account and sign it in' })
-  register(@Body() dto: RegisterDto): Promise<RegisterResponse> {
-    return this.auth.register(dto)
+  @ApiOperation({ summary: 'Create a guest account and sign it in (sets the session cookie)' })
+  async register(
+    @Body() dto: RegisterDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<RegisterResponse> {
+    const session = await this.auth.register(dto)
+    return { user: session.user, csrfToken: this.startSession(res, session) }
   }
 
   @Post('login')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Sign in with email and password' })
-  login(@Body() dto: LoginDto): Promise<LoginResponse> {
-    return this.auth.login(dto)
+  @ApiOperation({ summary: 'Sign in with email and password (sets the session cookie)' })
+  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response): Promise<LoginResponse> {
+    const session = await this.auth.login(dto)
+    return { user: session.user, csrfToken: this.startSession(res, session), signedInAt: session.signedInAt }
+  }
+
+  /**
+   * Ends the session by clearing the cookie. It needs no session and no CSRF
+   * token: the worst a forged call can do is sign a visitor out, and an expired
+   * session must still be able to clear its stale cookie.
+   */
+  @Post('logout')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Sign out (clears the session cookie)' })
+  logout(@Res({ passthrough: true }) res: Response): void {
+    res.clearCookie(this.config.cookie.name, cookieOptions(this.config.cookie))
   }
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'The signed-in account' })
-  me(@CurrentUser() user: AuthenticatedUser): GetMeResponse {
-    return { user: fromAuthenticatedUser(user) }
+  @ApiCookieAuth('duset_session')
+  @ApiOperation({ summary: 'The signed-in account, with a fresh CSRF token' })
+  me(@CurrentUser() user: AuthenticatedUser, @Req() request: RequestWithSession): GetMeResponse {
+    return {
+      user: fromAuthenticatedUser(user),
+      csrfToken: csrfTokenFor(this.config.jwtSecret, request.sessionToken ?? ''),
+    }
+  }
+
+  /** Sets the httpOnly cookie and returns the CSRF token for the response body. */
+  private startSession(res: Response, session: IssuedSession): string {
+    const decoded = this.jwt.decode<{ exp?: number } | null>(session.token)
+    const maxAge = decoded?.exp ? Math.max(decoded.exp * 1000 - Date.now(), 0) : undefined
+    res.cookie(this.config.cookie.name, session.token, cookieOptions(this.config.cookie, maxAge))
+    return csrfTokenFor(this.config.jwtSecret, session.token)
   }
 }

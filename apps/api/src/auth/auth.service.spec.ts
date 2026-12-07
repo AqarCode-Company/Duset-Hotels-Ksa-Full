@@ -45,6 +45,8 @@ const config = (staffEmails: string[] = []): AuthConfig => ({
   jwtSecret: 'test-secret-that-is-long-enough-1234567890',
   tokenTtl: '1h',
   staffEmails,
+  cookie: { name: 'duset_session', secure: false, sameSite: 'lax', domain: null },
+  allowedOrigins: [],
 })
 
 describe('AuthService', () => {

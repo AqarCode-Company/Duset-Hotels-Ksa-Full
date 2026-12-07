@@ -7,29 +7,49 @@ const AUTH_KEY = 'duset-auth'
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 const MIN_PASSWORD = 6
 
+/**
+ * What the page remembers about the signed-in guest. The session itself is an
+ * httpOnly cookie that scripts cannot read, so no secret is stored here: this
+ * is only the account's public fields, so the page can show the right header
+ * before /auth/me answers. `sessionId` tells one sign-in from the next and is
+ * never stored or sent anywhere.
+ */
 interface AuthState {
   user: AuthUser
-  token: string
   signedInAt: number
+  sessionId: string
 }
+
+let sessionCounter = 0
+const nextSessionId = () => `session-${Date.now()}-${++sessionCounter}`
 
 const readAuth = (): AuthState | null => {
   try {
     const raw = window.localStorage.getItem(AUTH_KEY)
     if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<AuthState>
-    if (!parsed?.user?.email || !parsed.token) return null
-    return { user: parsed.user as AuthUser, token: parsed.token, signedInAt: parsed.signedInAt ?? Date.now() }
+    const parsed = JSON.parse(raw) as Partial<AuthState> & { token?: unknown }
+    if (!parsed?.user?.email) return null
+    const restored: AuthState = {
+      user: parsed.user as AuthUser,
+      signedInAt: parsed.signedInAt ?? Date.now(),
+      sessionId: nextSessionId(),
+    }
+    // An entry written before the cookie session still holds the old bearer
+    // token. Rewrite it without the token so it stops sitting in storage.
+    if ('token' in parsed) window.localStorage.setItem(AUTH_KEY, JSON.stringify(storable(restored)))
+    return restored
   } catch {
     return null
   }
 }
 
+const storable = (value: AuthState) => ({ user: value.user, signedInAt: value.signedInAt })
+
 const state = ref<AuthState | null>(typeof window !== 'undefined' ? readAuth() : null)
 
 const persist = () => {
   try {
-    if (state.value) window.localStorage.setItem(AUTH_KEY, JSON.stringify(state.value))
+    if (state.value) window.localStorage.setItem(AUTH_KEY, JSON.stringify(storable(state.value)))
     else window.localStorage.removeItem(AUTH_KEY)
   } catch {
     /* storage blocked */
@@ -84,7 +104,8 @@ const notifySessionEnd = () => {
 
 export const useAuth = () => {
   const user = computed(() => state.value?.user ?? null)
-  const token = computed(() => state.value?.token ?? null)
+  /** Identifies this sign-in, so a late reply can tell it belongs to an earlier one. */
+  const sessionId = computed(() => state.value?.sessionId ?? null)
   const isAuthenticated = computed(() => state.value !== null)
   const initials = computed(() => (user.value ? initialsFrom(user.value.name) : ''))
 
@@ -104,7 +125,7 @@ export const useAuth = () => {
     if (password.length < MIN_PASSWORD) return { ok: false, reason: 'weak-password' }
     try {
       const response = await authApi.login({ email: normalized, password })
-      applySession({ user: response.user, token: response.token, signedInAt: response.signedInAt })
+      applySession({ user: response.user, signedInAt: response.signedInAt, sessionId: nextSessionId() })
       return { ok: true }
     } catch (error) {
       return { ok: false, reason: failureFrom(error) }
@@ -129,7 +150,7 @@ export const useAuth = () => {
         password,
         ...(phone.trim() ? { phone: phone.trim() } : {}),
       })
-      applySession({ user: response.user, token: response.token, signedInAt: Date.now() })
+      applySession({ user: response.user, signedInAt: Date.now(), sessionId: nextSessionId() })
       return { ok: true }
     } catch (error) {
       return { ok: false, reason: failureFrom(error) }
@@ -140,29 +161,31 @@ export const useAuth = () => {
     const hadSession = state.value !== null
     state.value = null
     persist()
+    // Ask the API to clear the cookie; the page does not wait for the answer.
+    void authApi.logout()
     if (hadSession) notifySessionEnd()
   }
 
-  /** Confirms the stored token still works and refreshes the account fields. */
+  /** Confirms the session cookie still works and refreshes the account fields. */
   const refreshSession = async () => {
     const current = state.value
     if (!current) return
     try {
-      const fresh = await authApi.fetchMe(current.token)
+      const fresh = await authApi.fetchMe()
       // A sign-out, or a sign-in as another account, during the request wins:
       // writing `current` back would put a session the guest already ended back.
-      if (state.value?.token !== current.token) return
+      if (state.value?.sessionId !== current.sessionId) return
       state.value = { ...current, user: fresh }
       persist()
     } catch (error) {
-      if (state.value?.token !== current.token) return
+      if (state.value?.sessionId !== current.sessionId) return
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) signOut()
     }
   }
 
   return {
     user,
-    token,
+    sessionId,
     isAuthenticated,
     initials,
     signIn,

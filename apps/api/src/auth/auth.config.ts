@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common'
 import type { ConfigService } from '@nestjs/config'
+import { parseAllowedOrigins } from './cors-origins.js'
+import type { SameSite, SessionCookieConfig } from './session-cookie.js'
 
 /** Everything auth needs from the environment, validated once at boot. */
 export interface AuthConfig {
@@ -7,6 +9,9 @@ export interface AuthConfig {
   tokenTtl: string
   /** Emails that become STAFF accounts when they register. */
   staffEmails: string[]
+  cookie: SessionCookieConfig
+  /** CORS_ORIGIN allowlist; state-changing cookie requests must come from one of these. */
+  allowedOrigins: string[]
 }
 
 export const AUTH_CONFIG = 'AUTH_CONFIG'
@@ -36,5 +41,29 @@ export const readAuthConfig = (config: ConfigService): AuthConfig => {
     logger.log(`Staff allowlist: ${staffEmails.join(', ')}`)
   }
 
-  return { jwtSecret, tokenTtl, staffEmails }
+  const production = (config.get<string>('NODE_ENV') ?? '').trim().toLowerCase() === 'production'
+  const secureSetting = (config.get<string>('COOKIE_SECURE') ?? '').trim().toLowerCase()
+  const secure = secureSetting ? secureSetting === 'true' : production
+
+  const sameSiteSetting = (config.get<string>('COOKIE_SAMESITE') ?? '').trim().toLowerCase() || 'lax'
+  if (!['lax', 'strict', 'none'].includes(sameSiteSetting)) {
+    throw new Error('COOKIE_SAMESITE must be lax, strict or none.')
+  }
+  const sameSite = sameSiteSetting as SameSite
+  // Browsers drop a SameSite=None cookie that is not Secure.
+  if (sameSite === 'none' && !secure) {
+    throw new Error('COOKIE_SAMESITE=none needs a Secure cookie: set COOKIE_SECURE=true (or NODE_ENV=production).')
+  }
+
+  const domain = (config.get<string>('COOKIE_DOMAIN') ?? '').trim() || null
+
+  const { origins } = parseAllowedOrigins(config.get<string>('CORS_ORIGIN'))
+
+  return {
+    jwtSecret,
+    tokenTtl,
+    staffEmails,
+    cookie: { name: 'duset_session', secure, sameSite, domain },
+    allowedOrigins: origins,
+  }
 }

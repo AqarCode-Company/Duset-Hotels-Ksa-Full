@@ -31,7 +31,13 @@ describe.skipIf(!hasDatabase)('auth and bookings against the database', () => {
   const prisma = new PrismaService()
   const passwords = new PasswordService()
   const jwt = new JwtService({ secret: 'integration-secret-that-is-long-enough', signOptions: { expiresIn: '1h' } })
-  const config: AuthConfig = { jwtSecret: 'integration-secret-that-is-long-enough', tokenTtl: '1h', staffEmails: [staffEmail] }
+  const config: AuthConfig = {
+    jwtSecret: 'integration-secret-that-is-long-enough',
+    tokenTtl: '1h',
+    staffEmails: [staffEmail],
+    cookie: { name: 'duset_session', secure: false, sameSite: 'lax', domain: null },
+    allowedOrigins: [],
+  }
   const auth = new AuthService(prisma, passwords, jwt, config)
   const bookings = new BookingsService(prisma)
 
