@@ -5,6 +5,9 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { CatalogService } from '../../core/api/catalog.service';
 import { describeError } from '../../core/api/describe-error';
+import { CardComponent } from '../../shared/ui/card.component';
+import { LoadingSkeletonComponent } from '../../shared/ui/loading-skeleton.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 interface Stat {
   label: string;
@@ -24,22 +27,15 @@ type Status = 'loading' | 'ready' | 'error';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, CardComponent, LoadingSkeletonComponent, PageHeaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="animate-in space-y-6">
-      <section class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p class="eyebrow mb-2">{{ today }}</p>
-          <h1 class="page-heading">Dashboard</h1>
-          <p class="mt-1 text-sm text-[var(--ink-muted)]">
-            Duset Hotel Suites content, read live from the catalog API.
-          </p>
-        </div>
+      <app-page-header [eyebrow]="today" title="Dashboard" subtitle="Duset Hotel Suites content, read live from the catalog API.">
         <a routerLink="/rooms" class="btn-primary self-start sm:self-auto">
           <i class="pi pi-building text-xs"></i> Browse rooms
         </a>
-      </section>
+      </app-page-header>
 
       @if (status() === 'error') {
         <section class="surface-card p-8 text-center" role="alert">
@@ -51,9 +47,9 @@ type Status = 'loading' | 'ready' | 'error';
           </button>
         </section>
       } @else {
-        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           @for (stat of stats(); track stat.label) {
-            <article class="dashboard-card">
+            <app-card padding="sm">
               <div class="flex items-start justify-between">
                 <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand-dark)]">
                   <i [class]="stat.icon + ' text-sm'"></i>
@@ -63,16 +59,16 @@ type Status = 'loading' | 'ready' | 'error';
                 }
               </div>
               @if (status() === 'loading') {
-                <div class="mt-4 h-7 w-16 animate-pulse rounded bg-[var(--surface-muted)]"></div>
-                <div class="mt-2 h-3 w-24 animate-pulse rounded bg-[var(--surface-muted)]"></div>
+                <app-loading-skeleton type="text" height="28px" width="4rem" class="mt-3 block" />
+                <app-loading-skeleton type="text" height="12px" width="6rem" class="mt-2 block" />
               } @else {
-                <p class="mt-4 font-display text-3xl font-extrabold tracking-[-0.04em] text-[var(--ink)]">
+                <p class="mt-3 font-display text-3xl font-extrabold tracking-[-0.04em] text-[var(--ink)]">
                   {{ stat.value ?? '—' }}
                 </p>
                 <p class="mt-1 text-xs font-semibold text-[var(--ink)]">{{ stat.label }}</p>
                 <p class="mt-0.5 text-[11px] text-[var(--ink-muted)]">{{ stat.hint }}</p>
               }
-            </article>
+            </app-card>
           }
         </section>
 

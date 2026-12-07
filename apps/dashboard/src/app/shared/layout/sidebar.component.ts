@@ -41,14 +41,6 @@ interface NavItem {
         '-translate-x-full': !isMobileSidebarOpen(),
       }"
       class="fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--line)] bg-[var(--surface)] transition-all duration-300 md:sticky md:top-[5.25rem] md:h-[calc(100vh-5.25rem)] md:translate-x-0">
-      <div class="hidden h-[5.25rem] shrink-0 items-center px-5 md:flex" [class.justify-center]="isCollapsed()">
-        <img
-          src="/logos/duset-logo.webp"
-          alt="Duset Hotel Suites"
-          [class]="isCollapsed() ? 'h-9 w-auto rounded-lg bg-white/95 p-1 shadow-sm' : 'h-11 w-auto rounded-lg bg-white/95 p-1.5 shadow-sm'"
-        />
-      </div>
-
       <nav class="flex-1 overflow-y-auto px-4 py-6">
         <p *ngIf="!isCollapsed()" class="eyebrow mb-4 w-full px-3">Content</p>
         <div class="flex w-full flex-col gap-2" [class.items-center]="isCollapsed()">

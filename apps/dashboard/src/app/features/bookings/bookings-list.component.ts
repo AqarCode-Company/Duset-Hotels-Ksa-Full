@@ -5,6 +5,11 @@ import type { Booking } from '@duset/shared';
 import { AuthService } from '../../core/api/auth.service';
 import { BookingScope, BookingsService } from '../../core/api/bookings.service';
 import { describeError } from '../../core/api/describe-error';
+import { BadgeComponent } from '../../shared/ui/badge.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { LoadingSkeletonComponent } from '../../shared/ui/loading-skeleton.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { SearchBarComponent } from '../../shared/ui/search-bar.component';
 
 type Status = 'loading' | 'ready' | 'error';
 type StatusFilter = 'all' | 'confirmed' | 'cancelled';
@@ -17,20 +22,15 @@ type StatusFilter = 'all' | 'confirmed' | 'cancelled';
 @Component({
   selector: 'app-bookings-list',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, BadgeComponent, EmptyStateComponent, LoadingSkeletonComponent, PageHeaderComponent, SearchBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="animate-in space-y-6">
-      <section class="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-        <div>
-          <p class="eyebrow mb-2">Reservations</p>
-          <h1 class="page-heading">Bookings</h1>
-          <p class="mt-1 text-sm text-[var(--ink-muted)]">
-            {{ scope() === 'all' ? 'Every reservation on the property, from GET /api/bookings?scope=all.' : 'Reservations on your account, from GET /api/bookings.' }}
-          </p>
-        </div>
-
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <app-page-header
+        eyebrow="Reservations"
+        title="Bookings"
+        [subtitle]="scope() === 'all' ? 'Every reservation on the property, from GET /api/bookings?scope=all.' : 'Reservations on your account, from GET /api/bookings.'"
+      >
           @if (auth.isStaff()) {
             <div class="flex rounded-lg border border-[var(--line)] p-1" role="group" aria-label="Reservation scope">
               <button
@@ -52,15 +52,7 @@ type StatusFilter = 'all' | 'confirmed' | 'cancelled';
             </div>
           }
 
-          <label class="sr-only" for="booking-search">Search reservations</label>
-          <input
-            id="booking-search"
-            class="input-field h-11 w-full sm:w-60"
-            type="search"
-            placeholder="Reference, guest, room..."
-            [value]="search()"
-            (input)="onSearch($event)"
-          />
+          <app-search-bar placeholder="Reference, guest, room..." class="w-full sm:w-60" (search)="search.set($event)" />
 
           <select
             class="input-field h-11 w-full sm:w-40"
@@ -76,13 +68,12 @@ type StatusFilter = 'all' | 'confirmed' | 'cancelled';
           <button type="button" class="btn-secondary h-11" (click)="load()">
             <i class="pi pi-refresh text-xs"></i> Refresh
           </button>
-        </div>
-      </section>
+      </app-page-header>
 
       @if (status() === 'loading') {
         <section class="surface-card space-y-3 p-5 sm:p-6" aria-label="Loading reservations">
           @for (placeholder of skeletons; track placeholder) {
-            <div class="h-12 animate-pulse rounded-lg bg-[var(--surface-muted)]"></div>
+            <app-loading-skeleton type="rectangle" height="48px" />
           }
         </section>
       } @else if (status() === 'error') {
@@ -99,12 +90,11 @@ type StatusFilter = 'all' | 'confirmed' | 'cancelled';
           </button>
         </section>
       } @else if (!filtered().length) {
-        <section class="surface-card p-10 text-center">
-          <i class="pi pi-calendar text-2xl text-[var(--ink-muted)]"></i>
-          <p class="mt-3 text-sm text-[var(--ink-muted)]">
-            {{ bookings().length ? 'No reservation matches that search.' : 'No reservations here yet.' }}
-          </p>
-        </section>
+        <app-empty-state
+          icon="pi-calendar"
+          [title]="bookings().length ? 'Nothing matches that search' : 'No reservations yet'"
+          [description]="bookings().length ? 'No reservation matches that search.' : 'No reservations here yet.'"
+        />
       } @else {
         <section class="data-table">
           <div class="overflow-x-auto">
@@ -143,15 +133,9 @@ type StatusFilter = 'all' | 'confirmed' | 'cancelled';
                     <td class="px-5 py-4 text-xs text-[var(--ink)]">{{ booking.nights }}</td>
                     <td class="whitespace-nowrap px-5 py-4 text-xs font-bold text-[var(--ink)]">{{ money(booking.total) }}</td>
                     <td class="px-5 py-4">
-                      <span
-                        class="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em]"
-                        [ngClass]="{
-                          'bg-[var(--brand-soft)] text-[var(--brand-dark)]': booking.status === 'confirmed',
-                          'bg-[var(--surface-muted)] text-[var(--ink-muted)]': booking.status === 'cancelled'
-                        }"
-                      >
+                      <app-badge [variant]="booking.status === 'confirmed' ? 'success' : 'default'">
                         {{ booking.status }}
-                      </span>
+                      </app-badge>
                     </td>
                     <td class="px-5 py-4 text-right">
                       <a [routerLink]="['/bookings', booking.id]" class="btn-secondary !px-3 !py-1.5 !text-xs">

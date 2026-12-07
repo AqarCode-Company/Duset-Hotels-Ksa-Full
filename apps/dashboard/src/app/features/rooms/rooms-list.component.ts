@@ -5,6 +5,11 @@ import type { RoomCatalogItem } from '@duset/shared';
 import { CatalogService } from '../../core/api/catalog.service';
 import { describeError } from '../../core/api/describe-error';
 import { assetUrl } from '../../core/config/asset-url';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { LoadingSkeletonComponent } from '../../shared/ui/loading-skeleton.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { SearchBarComponent } from '../../shared/ui/search-bar.component';
+import { TagComponent } from '../../shared/ui/tag.component';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -15,41 +20,24 @@ type Status = 'loading' | 'ready' | 'error';
 @Component({
   selector: 'app-rooms-list',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, EmptyStateComponent, LoadingSkeletonComponent, PageHeaderComponent, SearchBarComponent, TagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="animate-in space-y-6">
-      <section class="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div>
-          <p class="eyebrow mb-2">Room catalog</p>
-          <h1 class="page-heading">Rooms</h1>
-          <p class="mt-1 text-sm text-[var(--ink-muted)]">
-            Every room type the website serves, straight from GET /api/rooms.
-          </p>
-        </div>
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <label class="sr-only" for="room-search">Search rooms</label>
-          <input
-            id="room-search"
-            class="input-field h-11 w-full sm:w-64"
-            type="search"
-            placeholder="Search rooms..."
-            [value]="search()"
-            (input)="onSearch($event)"
-          />
-          <button type="button" class="btn-secondary h-11" (click)="load()">
-            <i class="pi pi-refresh text-xs"></i> Refresh
-          </button>
-        </div>
-      </section>
+      <app-page-header eyebrow="Room catalog" title="Rooms" subtitle="Every room type the website serves, straight from GET /api/rooms.">
+        <app-search-bar placeholder="Search rooms..." class="w-full sm:w-64" (search)="search.set($event)" />
+        <button type="button" class="btn-secondary h-11" (click)="load()">
+          <i class="pi pi-refresh text-xs"></i> Refresh
+        </button>
+      </app-page-header>
 
       @if (status() === 'loading') {
         <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Loading rooms">
           @for (placeholder of skeletons; track placeholder) {
             <div class="dashboard-card">
-              <div class="h-44 animate-pulse rounded-xl bg-[var(--surface-muted)]"></div>
-              <div class="mt-4 h-4 w-2/3 animate-pulse rounded bg-[var(--surface-muted)]"></div>
-              <div class="mt-2 h-3 w-1/2 animate-pulse rounded bg-[var(--surface-muted)]"></div>
+              <app-loading-skeleton type="rectangle" height="11rem" />
+              <app-loading-skeleton type="text" height="16px" width="66%" class="mt-4 block" />
+              <app-loading-skeleton type="text" height="12px" width="50%" class="mt-2 block" />
             </div>
           }
         </section>
@@ -68,12 +56,11 @@ type Status = 'loading' | 'ready' | 'error';
           </button>
         </section>
       } @else if (!filtered().length) {
-        <section class="surface-card p-10 text-center">
-          <i class="pi pi-inbox text-2xl text-[var(--ink-muted)]"></i>
-          <p class="mt-3 text-sm text-[var(--ink-muted)]">
-            {{ rooms().length ? 'No room matches that search.' : 'The API returned no rooms yet.' }}
-          </p>
-        </section>
+        <app-empty-state
+          icon="pi-inbox"
+          [title]="rooms().length ? 'No room matches that search' : 'No rooms yet'"
+          [description]="rooms().length ? 'No room matches that search.' : 'The API returned no rooms yet.'"
+        />
       } @else {
         <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           @for (room of filtered(); track room.id) {
@@ -98,7 +85,7 @@ type Status = 'loading' | 'ready' | 'error';
                 <p class="mt-1.5 line-clamp-2 text-xs leading-5 text-[var(--ink-muted)]">{{ room.descriptionEn }}</p>
                 <ul class="mt-3 flex flex-wrap gap-1.5">
                   @for (tag of room.tagsEn; track tag) {
-                    <li class="rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[10px] font-semibold text-[var(--ink-muted)]">{{ tag }}</li>
+                    <li><app-tag variant="secondary">{{ tag }}</app-tag></li>
                   }
                 </ul>
                 <div class="mt-auto flex items-center justify-between border-t border-[var(--line)] pt-4">

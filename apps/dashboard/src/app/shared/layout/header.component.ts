@@ -21,8 +21,8 @@ import { TooltipComponent } from '../ui/tooltip.component';
           <i class="pi pi-bars text-lg"></i>
         </button>
 
-        <!-- The sidebar carries the brand from md up; below that it is off-canvas, so the header keeps the mark. -->
-        <a routerLink="/dashboard" class="flex shrink-0 items-center md:hidden" aria-label="Duset Hotel Suites dashboard">
+        <!-- The brand mark lives here at every width; the sidebar does not repeat it. -->
+        <a routerLink="/dashboard" class="flex shrink-0 items-center" aria-label="Duset Hotel Suites dashboard">
           <img
             src="/logos/duset-logo.webp"
             alt="Duset Hotel Suites"
