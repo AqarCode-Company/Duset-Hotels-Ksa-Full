@@ -62,16 +62,16 @@ interface NavItem {
           </a>
         </div>
 
-        <div *ngIf="!isCollapsed()" class="mt-8 rounded-xl border border-dashed border-[var(--line)] px-3 py-3">
+      </nav>
+
+      <div class="flex flex-col items-center gap-3 border-t border-[var(--line)] p-4">
+        <div *ngIf="!isCollapsed()" class="w-full rounded-xl border border-dashed border-[var(--line)] px-3 py-3">
           <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--ink-muted)]">Parked</p>
           <p class="mt-2 text-[11px] leading-5 text-[var(--ink-muted)]">
             Tenants, leases, work orders, financial analytics, reporting, map, notifications and settings stay in the
             repo until their endpoints exist.
           </p>
         </div>
-      </nav>
-
-      <div class="flex flex-col items-center gap-3 border-t border-[var(--line)] p-4">
         <app-tooltip [text]="isCollapsed() ? 'Expand' : 'Collapse menu'" position="right">
           <button
             type="button"
