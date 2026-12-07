@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import type { RoomCatalogItem } from '@duset/shared';
 import { CatalogService } from '../../core/api/catalog.service';
 import { describeError } from '../../core/api/describe-error';
+import { assetUrl } from '../../core/config/asset-url';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -79,7 +80,7 @@ type Status = 'loading' | 'ready' | 'error';
             <article class="dashboard-card group flex flex-col">
               <a [routerLink]="['/rooms', room.slug]" class="relative block overflow-hidden rounded-xl">
                 <img
-                  [src]="room.image"
+                  [src]="assetUrl(room.image)"
                   [alt]="room.nameEn"
                   class="h-44 w-full object-cover transition duration-700 group-hover:scale-[1.03]"
                   loading="lazy"
@@ -118,6 +119,7 @@ type Status = 'loading' | 'ready' | 'error';
   `,
 })
 export class RoomsListComponent implements OnInit {
+  protected readonly assetUrl = assetUrl;
   private readonly catalog = inject(CatalogService);
 
   readonly status = signal<Status>('loading');
