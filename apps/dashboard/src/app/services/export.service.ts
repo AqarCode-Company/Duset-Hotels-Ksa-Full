@@ -31,7 +31,12 @@ export class ExportService {
       return '';
     }
 
-    const headers = Object.keys(data[0]);
+    const firstRow = data[0];
+    if (!firstRow) {
+      return '';
+    }
+
+    const headers = Object.keys(firstRow);
     const escapeCell = (value: unknown): string => {
       const serialized =
         value === null || value === undefined
