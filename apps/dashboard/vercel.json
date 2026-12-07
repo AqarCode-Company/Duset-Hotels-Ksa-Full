@@ -1,0 +1,13 @@
+{
+  "outputDirectory": "dist/dashboard/browser",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://duset-hotels-api.vercel.app/api/:path*"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/index.html"
+    }
+  ]
+}
