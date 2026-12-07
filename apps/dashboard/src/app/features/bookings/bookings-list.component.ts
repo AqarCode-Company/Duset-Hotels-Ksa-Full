@@ -90,11 +90,13 @@ type StatusFilter = 'all' | 'confirmed' | 'cancelled';
           </button>
         </section>
       } @else if (!filtered().length) {
-        <app-empty-state
-          icon="pi-calendar"
-          [title]="bookings().length ? 'Nothing matches that search' : 'No reservations yet'"
-          [description]="bookings().length ? 'No reservation matches that search.' : 'No reservations here yet.'"
-        />
+        <section class="surface-card">
+          <app-empty-state
+            icon="pi-calendar"
+            [title]="bookings().length ? 'Nothing matches that search' : 'No reservations yet'"
+            [description]="bookings().length ? 'No reservation matches that search.' : 'No reservations here yet.'"
+          />
+        </section>
       } @else {
         <section class="data-table">
           <div class="overflow-x-auto">
