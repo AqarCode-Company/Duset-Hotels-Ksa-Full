@@ -45,7 +45,7 @@ export class ExportService {
       // Excel and LibreOffice may execute cells beginning with formula operators.
       // Treat leading whitespace/control characters as part of the dangerous prefix.
       const safeValue =
-        typeof value === 'string' && /^[\\u0000-\\u0020\\uFEFF]*[=+\\-@]/.test(serialized)
+        typeof value === 'string' && /^[\u0000-\u0020\uFEFF]*[=+\-@]/.test(serialized)
           ? `'${serialized}`
           : serialized;
 
@@ -55,11 +55,11 @@ export class ExportService {
     return [
       headers.map(escapeCell).join(','),
       ...data.map(row => headers.map(header => escapeCell(row[header])).join(','))
-    ].join('\\r\\n');
+    ].join('\r\n');
   }
 
   private convertToText(data: unknown[]): string {
-    return data.map(item => JSON.stringify(item)).join('\\n');
+    return data.map(item => JSON.stringify(item)).join('\n');
   }
 
   private downloadFile(content: string, filename: string, mimeType: string): void {

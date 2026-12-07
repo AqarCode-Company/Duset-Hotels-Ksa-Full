@@ -20,7 +20,7 @@ describe('ExportService CSV export', () => {
     );
 
     expect(downloadSpy).toHaveBeenCalledWith(
-      `"'=SUM(1,1)","'=HYPERLINK(""https://example.test"")","note","amount"\\r\\n"'=HYPERLINK(""https://example.test"")","hello, world","-10"`,
+      `"'=SUM(1,1)","'=HYPERLINK(""https://example.test"")","note","amount"\r\n"'=HYPERLINK(""https://example.test"")","hello, world","-10"`,
       'report.csv',
       'text/csv;charset=utf-8;'
     );
@@ -30,7 +30,7 @@ describe('ExportService CSV export', () => {
     service.exportToCSV([{ value: '  +cmd' }], 'report.csv');
 
     expect(downloadSpy).toHaveBeenCalledWith(
-      `"value"\\r\\n"'  +cmd"`,
+      `"value"\r\n"'  +cmd"`,
       'report.csv',
       'text/csv;charset=utf-8;'
     );
