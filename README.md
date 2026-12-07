@@ -150,7 +150,7 @@ apps/web/
 │   ├── data/                  # faqs, amenities, attractions, testimonials, gallery, legal (policies)
 │   ├── features/rooms/        # room types, data (4 room types w/ live booking deep-links), RoomCard
 │   ├── features/booking/      # booking store, types, pricing
-│   ├── features/auth/         # useAuth (localStorage session)
+│   ├── features/auth/         # useAuth (account hint in localStorage; the session is an httpOnly cookie)
 │   ├── layouts/               # DefaultLayout.vue, DashboardLayout.vue
 │   ├── pages/                 # Home, About, Rooms, RoomDetail, Amenities, Gallery, Attractions,
 │   │                          # Contact, FAQ, Privacy/Refund/Terms, NotFound, booking/, dashboard/

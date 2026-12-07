@@ -12,7 +12,6 @@ const jwt = new JwtService({ secret, signOptions: { expiresIn: '1h' } })
 const config = (over: Partial<AuthConfig['cookie']> = {}): AuthConfig => ({
   jwtSecret: secret,
   tokenTtl: '1h',
-  staffEmails: [],
   cookie: { name: 'duset_session', secure: true, sameSite: 'lax', domain: null, ...over },
   allowedOrigins: [],
 })

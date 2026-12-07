@@ -11,7 +11,6 @@ const secret = 'test-secret-that-is-long-enough-1234567890'
 const config = (allowedOrigins: string[] = []): AuthConfig => ({
   jwtSecret: secret,
   tokenTtl: '1h',
-  staffEmails: [],
   cookie: { name: 'duset_session', secure: false, sameSite: 'lax', domain: null },
   allowedOrigins,
 })

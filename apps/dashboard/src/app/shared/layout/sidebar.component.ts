@@ -108,6 +108,7 @@ export class SidebarComponent {
     { label: 'Dashboard', route: '/dashboard', icon: 'pi pi-th-large' },
     { label: 'Rooms', route: '/rooms', icon: 'pi pi-building' },
     { label: 'Bookings', route: '/bookings', icon: 'pi pi-calendar' },
+    { label: 'Account', route: '/account', icon: 'pi pi-user' },
   ];
 
   toggleSidebar(): void {

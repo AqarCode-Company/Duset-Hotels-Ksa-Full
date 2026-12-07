@@ -41,3 +41,28 @@ export class LoginDto {
   @MaxLength(128)
   password!: string
 }
+
+export class ChangePasswordDto {
+  @ApiProperty()
+  @IsString()
+  @MaxLength(128)
+  currentPassword!: string
+
+  @ApiProperty({ minLength: 8 })
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  newPassword!: string
+}
+
+export class ChangeEmailDto {
+  @ApiProperty()
+  @IsString()
+  @MaxLength(128)
+  currentPassword!: string
+
+  @ApiProperty({ example: 'new.address@example.com' })
+  @IsEmail()
+  @MaxLength(254)
+  newEmail!: string
+}

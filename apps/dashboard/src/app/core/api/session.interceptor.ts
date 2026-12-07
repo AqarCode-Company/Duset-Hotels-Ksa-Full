@@ -1,29 +1,59 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
+import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+const isApiCall = (request: HttpRequest<unknown>): boolean => request.url.startsWith('/api');
+
+/** The API's refusal when a state-changing request has no (or a stale) CSRF token. */
+const isCsrfRefusal = (error: unknown): boolean => {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 403) return false;
+  const message = (error.error as { message?: unknown } | null)?.message;
+  return typeof message === 'string' && /csrf/i.test(message);
+};
+
 /**
- * Adds the bearer token to API calls and ends the session when the API rejects
- * it, so an expired token lands the person on the sign-in page instead of an
- * empty screen.
+ * Makes API calls work with the cookie session.
+ *
+ * The browser sends the httpOnly session cookie by itself. This interceptor adds
+ * what it cannot: the CSRF token on every request that changes something. A page
+ * that was just reloaded has the cookie but no token yet, so a CSRF refusal
+ * fetches one from /auth/me and retries once. A 401 ends the session and sends
+ * the person to the sign-in page.
  */
 export const sessionInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  const token = auth.token;
 
-  const outgoing =
-    token && request.url.startsWith('/api')
-      ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-      : request;
+  const withCsrf = (original: HttpRequest<unknown>): HttpRequest<unknown> => {
+    const token = auth.csrfToken;
+    return token && isApiCall(original) && !SAFE_METHODS.has(original.method)
+      ? original.clone({ setHeaders: { 'X-CSRF-Token': token } })
+      : original;
+  };
 
-  return next(outgoing).pipe(
+  const endSession = (): void => {
+    auth.signOut();
+    void router.navigate(['/sign-in'], { queryParams: { returnUrl: router.url } });
+  };
+
+  return next(withCsrf(request)).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && error.status === 401) {
-        auth.signOut();
-        void router.navigate(['/sign-in'], { queryParams: { returnUrl: router.url } });
+      if (isApiCall(request) && !SAFE_METHODS.has(request.method) && isCsrfRefusal(error)) {
+        return auth.refresh().pipe(switchMap(() => next(withCsrf(request))));
+      }
+      // The guard's first /auth/me check decides for itself where to send the person.
+      const guardCheck = request.url.endsWith('/auth/me') && !auth.isVerified;
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 401 &&
+        !request.url.endsWith('/auth/logout') &&
+        !guardCheck
+      ) {
+        endSession();
       }
       return throwError(() => error);
     }),

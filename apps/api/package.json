@@ -19,6 +19,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "node prisma/seed.ts",
+    "admin:create": "prisma generate && nest build && node dist/cli/create-admin.js",
     "prisma:studio": "prisma studio",
     "dev": "prisma generate && nest start --watch"
   },

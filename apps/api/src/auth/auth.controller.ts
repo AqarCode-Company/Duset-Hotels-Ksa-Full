@@ -2,10 +2,16 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } fr
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger'
 import { JwtService } from '@nestjs/jwt'
 import type { Response } from 'express'
-import type { GetMeResponse, LoginResponse, RegisterResponse } from '@duset/shared'
+import type {
+  ChangeEmailResponse,
+  ChangePasswordResponse,
+  GetMeResponse,
+  LoginResponse,
+  RegisterResponse,
+} from '@duset/shared'
 import { AUTH_CONFIG, type AuthConfig } from './auth.config.js'
 import { AuthService, type IssuedSession } from './auth.service.js'
-import { LoginDto, RegisterDto } from './auth.dto.js'
+import { ChangeEmailDto, ChangePasswordDto, LoginDto, RegisterDto } from './auth.dto.js'
 import { CurrentUser } from './current-user.decorator.js'
 import { JwtAuthGuard, type RequestWithSession } from './jwt-auth.guard.js'
 import type { AuthenticatedUser } from './auth.types.js'
@@ -60,6 +66,32 @@ export class AuthController {
       user: fromAuthenticatedUser(user),
       csrfToken: csrfTokenFor(this.config.jwtSecret, request.sessionToken ?? ''),
     }
+  }
+
+  @Post('change-password')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  @ApiCookieAuth('duset_session')
+  @ApiOperation({ summary: 'Change your password (needs the current one); other sessions end' })
+  async changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ChangePasswordResponse> {
+    const session = await this.auth.changePassword(user.id, dto)
+    return { user: session.user, csrfToken: this.startSession(res, session) }
+  }
+
+  @Post('change-email')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  @ApiCookieAuth('duset_session')
+  @ApiOperation({ summary: 'Change the email you sign in with (needs the current password)' })
+  async changeEmail(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangeEmailDto,
+  ): Promise<ChangeEmailResponse> {
+    return { user: await this.auth.changeEmail(user.id, dto) }
   }
 
   /** Sets the httpOnly cookie and returns the CSRF token for the response body. */

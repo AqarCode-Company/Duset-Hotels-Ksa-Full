@@ -81,8 +81,8 @@ import { describeError } from '../../../core/api/describe-error';
         </form>
 
         <p class="mt-6 text-center text-xs leading-5 text-[var(--ink-muted)]">
-          Accounts are created on the website. A staff account can switch to every reservation; a guest account sees
-          its own.
+          Staff accounts are created by an administrator. A staff account can switch to every reservation; a guest
+          account created on the website sees its own.
         </p>
       </div>
     </div>

@@ -63,6 +63,11 @@ import { TooltipComponent } from '../ui/tooltip.component';
                   Staff
                 </span>
               }
+              <a
+                routerLink="/account"
+                class="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]">
+                Account
+              </a>
               <button
                 type="button"
                 (click)="signOut()"

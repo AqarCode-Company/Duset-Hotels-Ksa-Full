@@ -43,9 +43,9 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Sign in to continue')
     }
 
-    let payload: { sub?: string }
+    let payload: { sub?: string; pv?: string }
     try {
-      payload = await this.jwt.verifyAsync<{ sub?: string }>(token)
+      payload = await this.jwt.verifyAsync<{ sub?: string; pv?: string }>(token)
     } catch {
       throw new UnauthorizedException('Your session has expired, sign in again')
     }
@@ -58,7 +58,7 @@ export class JwtAuthGuard implements CanActivate {
       this.assertSameSiteIntent(request, token)
     }
 
-    request.user = await this.auth.findAuthenticatedUser(payload.sub)
+    request.user = await this.auth.findAuthenticatedUser(payload.sub, payload.pv ?? '')
     request.sessionToken = token
     return true
   }

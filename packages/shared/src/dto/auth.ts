@@ -38,3 +38,23 @@ export interface GetMeResponse {
   /** A fresh CSRF token for the current session (for example after a page reload). */
   csrfToken: string
 }
+
+export interface ChangePasswordRequest {
+  currentPassword: string
+  newPassword: string
+}
+
+/** Changing the password ends every older session and starts a new one. */
+export interface ChangePasswordResponse {
+  user: AuthUser
+  csrfToken: string
+}
+
+export interface ChangeEmailRequest {
+  currentPassword: string
+  newEmail: string
+}
+
+export interface ChangeEmailResponse {
+  user: AuthUser
+}
