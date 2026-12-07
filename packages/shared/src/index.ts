@@ -11,6 +11,7 @@ export type {
 } from './domain/catalog.js'
 
 export type {
+  GetMeResponse,
   LoginRequest,
   LoginResponse,
   RegisterRequest,
@@ -25,6 +26,7 @@ export type {
 export type {
   CreateBookingRequest,
   CreateBookingResponse,
+  GetBookingResponse,
   ListBookingsResponse,
   CancelBookingRequest,
   CancelBookingResponse,

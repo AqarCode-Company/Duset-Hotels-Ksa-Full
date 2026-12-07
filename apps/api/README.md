@@ -14,7 +14,7 @@ Inside `apps/api`: `npm run start:dev` (watch), `npm run start` (nest start),
 
 - Prefix: every route is under `/api` (`GET /api/health` → `{ status, uptime }`).
 - Docs: Swagger UI at `/docs`.
-- Config: copy `apps/api/.env.example` to `apps/api/.env` — that single file holds `DATABASE_URL`, `PORT`, `CORS_ORIGIN`, `ENABLE_SWAGGER` and `NODE_ENV`, and Prisma reads it too.
+- Config: copy `apps/api/.env.example` to `apps/api/.env` — that single file holds `DATABASE_URL`, `PORT`, `CORS_ORIGIN`, `ENABLE_SWAGGER`, `NODE_ENV`, `JWT_SECRET`, `JWT_TTL` and `STAFF_EMAILS`, and Prisma reads it too.
 - Data layer: Prisma + PostgreSQL, isolated in `src/prisma` (`PrismaModule` / `PrismaService`).
   Nothing Prisma-specific is exposed to controllers or `@duset/shared`.
 - The service starts without a database: the Prisma client connects lazily on the
@@ -56,3 +56,51 @@ against the real database and skips itself when `DATABASE_URL` is unset.
 Prisma is pinned to 6.x on purpose: Prisma 7 requires driver adapters plus a
 `prisma.config.ts` and no longer accepts `url = env("DATABASE_URL")` in
 `schema.prisma`. Moving to 7 is a separate change.
+
+## Auth
+
+| Route | Returns |
+| --- | --- |
+| `POST /api/auth/register` | `201 { user: AuthUser, token }` |
+| `POST /api/auth/login` | `200 { user: AuthUser, token, signedInAt }` |
+| `GET /api/auth/me` | `{ user: AuthUser }`; needs `Authorization: Bearer <token>` |
+
+- Passwords are hashed with scrypt from `node:crypto` (`scrypt$N$r$p$salt$hash`),
+  so there is no native module to build. `login` compares against a dummy hash
+  when the email is unknown, so a wrong email and a wrong password cost the same.
+- Tokens are HS256 JWTs carrying the user id. The guard re-reads the user from
+  the database on every request, so a deleted account stops working immediately.
+- Roles: `guest` by default. `STAFF` is granted to an address listed in
+  `STAFF_EMAILS` (comma separated, empty by default) at registration time.
+- Config in `apps/api/.env`:
+  - `JWT_SECRET` — required, at least 32 characters. The service refuses to boot
+    without it: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
+  - `JWT_TTL` — token lifetime, default `7d`.
+  - `STAFF_EMAILS` — allowlist for the `staff` role.
+
+## Bookings
+
+| Route | Returns |
+| --- | --- |
+| `POST /api/bookings` | `201 { booking: Booking }`; needs a bearer token |
+| `GET /api/bookings?scope=mine` | `{ bookings: Booking[] }` for the signed-in guest |
+| `GET /api/bookings?scope=all` | `{ bookings: Booking[] }` for staff only, otherwise 403 |
+| `GET /api/bookings/:id` | `{ booking: Booking }`; the owner or staff, otherwise 404 |
+| `POST /api/bookings/:id/cancel` | `200 { booking: Booking }`; idempotent |
+
+- The API prices every stay itself; the client sends no amounts. It reproduces
+  `apps/web/src/features/booking/data/pricing.ts`: VAT 15%, promo `DUSET10` 10%
+  and `DUSET15` 15%, rounding in SAR and then converting to halalas. Amounts come
+  back as integers in halalas, like the catalog.
+- Checks: `checkOut` after `checkIn`, no past dates, at most 365 nights, a real
+  calendar date (`2026-02-31` is rejected), and no overlap with a `CONFIRMED`
+  booking on the same room → `409`.
+- The reference (`DUS-XXXXXX`) is generated server-side from an alphabet without
+  `I`, `L`, `O`, `0` and `1`, and is retried on collision.
+- `BookingStatus` is `CONFIRMED` or `CANCELLED`; cancelling sets `cancelledAt` and
+  frees the dates again.
+- `apps/api/src/bookings/bookings.integration.spec.ts` runs against the real
+  database, skips itself when `DATABASE_URL` is unset, and deletes what it created.
+
+The website still keeps its bookings in `localStorage`; pointing it at these
+routes is a separate change.
