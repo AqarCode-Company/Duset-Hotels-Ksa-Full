@@ -56,11 +56,13 @@ type Status = 'loading' | 'ready' | 'error';
           </button>
         </section>
       } @else if (!filtered().length) {
-        <app-empty-state
-          icon="pi-inbox"
-          [title]="rooms().length ? 'No room matches that search' : 'No rooms yet'"
-          [description]="rooms().length ? 'No room matches that search.' : 'The API returned no rooms yet.'"
-        />
+        <section class="surface-card">
+          <app-empty-state
+            icon="pi-inbox"
+            [title]="rooms().length ? 'No room matches that search' : 'No rooms yet'"
+            [description]="rooms().length ? 'No room matches that search.' : 'The API returned no rooms yet.'"
+          />
+        </section>
       } @else {
         <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           @for (room of filtered(); track room.id) {
@@ -85,7 +87,7 @@ type Status = 'loading' | 'ready' | 'error';
                 <p class="mt-1.5 line-clamp-2 text-xs leading-5 text-[var(--ink-muted)]">{{ room.descriptionEn }}</p>
                 <ul class="mt-3 flex flex-wrap gap-1.5">
                   @for (tag of room.tagsEn; track tag) {
-                    <li><app-tag variant="secondary">{{ tag }}</app-tag></li>
+                    <li><app-tag variant="secondary" size="sm">{{ tag }}</app-tag></li>
                   }
                 </ul>
                 <div class="mt-auto flex items-center justify-between border-t border-[var(--line)] pt-4">
