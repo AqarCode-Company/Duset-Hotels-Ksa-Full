@@ -22,8 +22,8 @@ npm workspaces: `apps/*` and `packages/*`. One `package.json` at the root, one
 
 ## Requirements
 
-- Node.js 20 or newer
-- npm 10 or newer (ships with Node 20+)
+- Node.js 22.22.3 or newer (the API toolchain requires it)
+- npm 10 or newer
 
 ## Install
 

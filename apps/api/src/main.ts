@@ -23,18 +23,15 @@ async function bootstrap(): Promise<void> {
   const allowedOrigins = configuredOrigins.filter((origin) => origin !== '*')
 
   if (allowedOrigins.length !== configuredOrigins.length) {
-    // eslint-disable-next-line no-console
     console.warn('CORS_ORIGIN contains "*", which cannot be combined with credentials; ignoring it.')
   }
 
   app.use(helmet())
   if (allowedOrigins.length > 0) {
     app.enableCors({ origin: allowedOrigins, credentials: true })
-    // eslint-disable-next-line no-console
     console.log(`CORS enabled with credentials for: ${allowedOrigins.join(', ')}`)
   } else {
     app.enableCors({ origin: false })
-    // eslint-disable-next-line no-console
     console.log('CORS disabled: no CORS_ORIGIN allowlist set, so only same-origin requests are served.')
   }
 
@@ -52,7 +49,6 @@ async function bootstrap(): Promise<void> {
   const swaggerEnabled = swaggerRequested && nodeEnv !== 'production'
 
   if (swaggerRequested && !swaggerEnabled) {
-    // eslint-disable-next-line no-console
     console.warn('ENABLE_SWAGGER is set but NODE_ENV is "production"; the Swagger UI stays off.')
   }
 
@@ -66,15 +62,12 @@ async function bootstrap(): Promise<void> {
         .build(),
     )
     SwaggerModule.setup('docs', app, document)
-    // eslint-disable-next-line no-console
     console.log('Swagger UI enabled at /docs')
   } else {
-    // eslint-disable-next-line no-console
     console.log('Swagger UI disabled (set ENABLE_SWAGGER=true to serve /docs outside production).')
   }
 
   await app.listen(port)
-  // eslint-disable-next-line no-console
   console.log(`API listening on http://localhost:${port}/api`)
 }
 
