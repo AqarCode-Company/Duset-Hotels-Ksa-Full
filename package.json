@@ -2,7 +2,7 @@
   "name": "duset-hotel-suites",
   "version": "1.0.0",
   "private": true,
-  "description": "Duset Hotel Suites monorepo — guest website (apps/web), API (apps/api), dashboard (apps/dashboard), shared contracts (packages/shared).",
+  "description": "Duset Hotel Suites monorepo \u2014 guest website (apps/web), API (apps/api), dashboard (apps/dashboard), shared contracts (packages/shared).",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -16,7 +16,9 @@
     "test:web": "npm run test:unit --workspace @duset/web",
     "check:i18n": "npm run check:i18n --workspace @duset/web",
     "dev:api": "npm run dev --workspace @duset/api",
+    "dev:dashboard": "npm run start --workspace @duset/dashboard",
     "build:api": "npm run build --workspace @duset/api",
+    "build:dashboard": "npm run build --workspace @duset/dashboard",
     "build": "npm run build --workspaces --if-present",
     "type-check": "npm run type-check --workspaces --if-present",
     "test": "npm run test:unit --workspace @duset/web",

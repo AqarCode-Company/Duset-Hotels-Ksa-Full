@@ -1,0 +1,84 @@
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { SidebarService } from '../../services/sidebar.service';
+import { TooltipComponent } from '../ui/tooltip.component';
+
+@Component({
+  selector: 'app-header',
+  standalone: true,
+  imports: [CommonModule, RouterLink, TooltipComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <header class="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--canvas)]/95 backdrop-blur-md transition-colors duration-300">
+      <div class="mx-auto flex h-[5.25rem] w-full items-center gap-3 px-4 sm:px-7 xl:px-10">
+        <button
+          type="button"
+          (click)="toggleMobileSidebar()"
+          class="icon-button md:hidden"
+          aria-label="Open navigation">
+          <i class="pi pi-bars text-lg"></i>
+        </button>
+
+        <!-- Same logo treatment as the website header: the mark alone, white padded, rounded -->
+        <a routerLink="/dashboard" class="flex shrink-0 items-center" aria-label="Duset Hotel Suites dashboard">
+          <img
+            src="/logos/duset-logo.webp"
+            alt="Duset Hotel Suites"
+            class="h-11 w-auto rounded-lg bg-white/95 p-1.5 shadow-sm sm:h-12"
+          />
+        </a>
+
+        <div class="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <a routerLink="/dashboard" class="hidden rounded-full px-3 py-2 text-xs font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] sm:block">
+            Overview
+          </a>
+          <a routerLink="/rooms" class="hidden rounded-full px-3 py-2 text-xs font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] sm:block">
+            Rooms
+          </a>
+
+          <div class="mx-1 hidden h-7 w-px bg-[var(--line)] sm:block"></div>
+
+          <app-tooltip [text]="isDarkMode() ? 'Light mode' : 'Dark mode'" position="bottom">
+            <button
+              type="button"
+              (click)="toggleDarkMode()"
+              class="icon-button hover:text-[var(--ink)]"
+              aria-label="Toggle color mode">
+              <i [class]="isDarkMode() ? 'pi pi-sun' : 'pi pi-moon'"></i>
+            </button>
+          </app-tooltip>
+
+          <span class="rounded-full border border-[var(--line)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+            Content build
+          </span>
+        </div>
+      </div>
+    </header>
+  `,
+})
+export class HeaderComponent {
+  private readonly sidebarService = inject(SidebarService);
+
+  readonly isDarkMode = signal(this.getInitialDarkMode());
+
+  constructor() {
+    effect(() => {
+      document.documentElement.classList.toggle('dark', this.isDarkMode());
+      localStorage.setItem('theme', this.isDarkMode() ? 'dark' : 'light');
+    });
+  }
+
+  toggleMobileSidebar(): void {
+    this.sidebarService.toggleMobileSidebar();
+  }
+
+  toggleDarkMode(): void {
+    this.isDarkMode.update((value) => !value);
+  }
+
+  private getInitialDarkMode(): boolean {
+    const saved = localStorage.getItem('theme');
+    return saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+}

@@ -1,0 +1,401 @@
+@import 'primeicons/primeicons.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens, taken from the website (apps/web/src/assets/main.css): its warm
+   cream canvas, card surface, ink scale, brand green (--accent) and deep green
+   (--primary). The dashboard keeps its own variable names so the component
+   classes below do not change. */
+:root {
+  --canvas: hsl(40 30% 97%);         /* site --background */
+  --surface: hsl(42 30% 99%);        /* site --card */
+  --surface-muted: hsl(160 12% 91%); /* site --muted */
+  --surface-soft: hsl(42 30% 99%);   /* site --card */
+  --ink: hsl(165 20% 13%);           /* site --foreground */
+  --ink-muted: hsl(165 8% 40%);      /* site --muted-foreground */
+  --line: hsl(160 12% 82%);          /* site --border */
+  --brand: hsl(158 63% 28%);         /* site --accent */
+  --brand-dark: hsl(166 26% 15%);    /* site --primary */
+  --brand-soft: hsl(158 63% 28% / 0.12);
+  --accent: hsl(20 45% 85%);         /* warm sand, avatar chip only */
+  --ring: hsl(158 63% 28% / 0.22);   /* site --ring */
+  --radius-card: 0.75rem;            /* site --radius */
+}
+
+.dark {
+  --canvas: hsl(170 18% 8%);
+  --surface: hsl(168 16% 12%);
+  --surface-muted: hsl(168 12% 17%);
+  --surface-soft: hsl(168 16% 12%);
+  --ink: hsl(40 25% 93%);
+  --ink-muted: hsl(40 10% 66%);
+  --line: hsl(168 12% 24%);
+  --brand: hsl(158 48% 55%);
+  --brand-dark: hsl(158 40% 34%);
+  --brand-soft: hsl(158 48% 55% / 0.16);
+  --accent: hsl(20 25% 30%);
+  --ring: hsl(158 48% 55% / 0.28);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply min-h-screen bg-[var(--canvas)] font-sans text-[var(--ink)] antialiased transition-colors duration-300;
+    margin: 0;
+    background-image: radial-gradient(circle at 10% 0%, rgba(255,255,255,.8), transparent 30rem);
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    @apply outline-none ring-2 ring-[var(--brand)] ring-offset-2 ring-offset-[var(--canvas)];
+  }
+}
+
+@layer components {
+  .surface-card {
+    @apply rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-[0_12px_30px_-26px_rgba(15,35,25,.6)] transition-all duration-300;
+  }
+
+  .surface-muted {
+    @apply bg-[var(--surface-muted)] text-[var(--ink)];
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand-dark)] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_12px_22px_-14px_var(--brand-dark)] transition hover:-translate-y-0.5 hover:bg-[var(--brand)] hover:shadow-lg;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--brand)] hover:text-[var(--brand)];
+  }
+
+  .input-field {
+    @apply rounded-xl border border-transparent bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] transition focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--ring)];
+  }
+
+  .eyebrow {
+    @apply text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--ink-muted)];
+  }
+
+  .icon-button {
+    @apply inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)];
+  }
+
+  .dashboard-card {
+    @apply surface-card min-w-0 p-5 sm:p-6;
+  }
+
+  .nav-active {
+    @apply bg-[var(--brand-soft)] font-semibold text-[var(--brand-dark)] dark:text-[var(--brand)];
+  }
+
+  .page-heading {
+    @apply font-display text-3xl font-bold tracking-[-0.04em] text-[var(--ink)];
+  }
+
+  .data-table {
+    @apply overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)];
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-[#c9d0c9] dark:bg-[#3a4a40];
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-in {
+  animation: fadeIn 0.35s ease-out both;
+}
+
+/* PrimeNG inherits the product tokens instead of introducing a second theme. */
+@layer components {
+  .p-button {
+    @apply rounded-xl border-0 transition;
+  }
+
+  .p-button:not(.p-button-text):not(.p-button-outlined) {
+    @apply bg-[var(--brand-dark)] text-white;
+  }
+
+  .p-button:not(.p-button-text):not(.p-button-outlined):hover {
+    @apply bg-[var(--brand)];
+  }
+
+  .p-button.p-button-info,
+  .p-button.p-button-success {
+    @apply bg-[var(--brand-dark)] text-white;
+  }
+
+  .p-button.p-button-info:hover,
+  .p-button.p-button-success:hover {
+    @apply bg-[var(--brand)];
+  }
+
+  .p-button.p-button-warn {
+    @apply bg-[#c28a31] text-white;
+  }
+
+  .p-button.p-button-danger {
+    @apply bg-rose-600 text-white;
+  }
+
+  .p-button.p-button-secondary {
+    @apply border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)];
+  }
+
+  .p-button.p-button-secondary:hover {
+    @apply border-[var(--brand)] bg-[var(--surface-soft)] text-[var(--brand-dark)];
+  }
+
+  .p-button.p-button-text {
+    @apply bg-transparent text-[var(--ink-muted)];
+  }
+
+  .p-button.p-button-text:hover {
+    @apply bg-[var(--surface-muted)] text-[var(--ink)];
+  }
+
+  .p-inputtext,
+  .p-select,
+  .p-dropdown,
+  .p-inputnumber-input,
+  .p-textarea,
+  textarea {
+    @apply rounded-xl border-[var(--line)] bg-[var(--surface-muted)] text-[var(--ink)] shadow-none;
+  }
+
+  .p-inputtext::placeholder,
+  .p-inputnumber-input::placeholder,
+  textarea::placeholder {
+    @apply text-[var(--ink-muted)];
+  }
+
+  .p-inputtext:enabled:focus,
+  .p-inputnumber-input:enabled:focus,
+  .p-select:not(.p-disabled).p-focus,
+  textarea:focus {
+    @apply border-[var(--brand)] ring-4 ring-[var(--ring)] outline-none;
+  }
+
+  .p-select {
+    @apply min-h-11 rounded-xl;
+  }
+
+  .p-select .p-select-label {
+    @apply px-4 py-2.5 text-sm text-[var(--ink)];
+  }
+
+  .p-select .p-select-label.p-placeholder {
+    @apply text-[var(--ink-muted)];
+  }
+
+  .p-select .p-select-dropdown {
+    @apply w-11 text-[var(--ink-muted)];
+  }
+
+  .p-select-overlay {
+    @apply z-[1000] mt-2 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-[0_18px_45px_-22px_rgba(15,35,25,.45)];
+  }
+
+  .p-select-overlay .p-select-list {
+    @apply m-0 p-0;
+  }
+
+  .p-select-option {
+    @apply min-h-10 rounded-xl px-3 py-2 text-sm text-[var(--ink)] transition;
+  }
+
+  .p-select-option:not(.p-select-option-selected):not(.p-disabled):hover {
+    @apply bg-[var(--surface-muted)] text-[var(--ink)];
+  }
+
+  .p-select-option.p-select-option-selected {
+    @apply bg-[var(--brand-soft)] font-semibold text-[var(--brand-dark)];
+  }
+
+  .p-select-option.p-focus {
+    @apply bg-[var(--surface-muted)];
+  }
+
+  .p-select-overlay .p-select-empty-message {
+    @apply px-3 py-2 text-xs text-[var(--ink-muted)];
+  }
+
+  .p-dropdown-panel,
+  .p-multiselect-panel {
+    @apply z-[1000] mt-2 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-[0_18px_45px_-22px_rgba(15,35,25,.45)];
+  }
+
+  .p-dropdown-panel .p-dropdown-items,
+  .p-multiselect-panel .p-multiselect-items {
+    @apply m-0 p-0;
+  }
+
+  .p-dropdown-panel .p-dropdown-item,
+  .p-multiselect-panel .p-multiselect-item {
+    @apply rounded-xl px-3 py-2 text-sm text-[var(--ink)] transition;
+  }
+
+  .p-dropdown-panel .p-dropdown-item:not(.p-highlight):hover,
+  .p-multiselect-panel .p-multiselect-item:not(.p-highlight):hover {
+    @apply bg-[var(--surface-muted)];
+  }
+
+  .p-dropdown-panel .p-dropdown-item.p-highlight,
+  .p-multiselect-panel .p-multiselect-item.p-highlight {
+    @apply bg-[var(--brand-soft)] font-semibold text-[var(--brand-dark)];
+  }
+
+  select {
+    @apply appearance-none bg-[var(--surface-muted)] bg-[length:1rem] bg-[right_0.85rem_center] bg-no-repeat pr-10;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%), linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
+    background-position: calc(100% - 1rem) 50%, calc(100% - .7rem) 50%;
+    background-size: .3rem .3rem, .3rem .3rem;
+    background-repeat: no-repeat;
+  }
+
+  option {
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  .p-password,
+  .p-password .p-inputtext,
+  .p-password-input {
+    @apply w-full;
+  }
+
+  .p-password .p-inputtext,
+  .p-password-input {
+    @apply rounded-xl border-[var(--line)] bg-[var(--surface-muted)] text-[var(--ink)] shadow-none;
+  }
+
+  .p-password .p-password-toggle-mask-icon {
+    @apply text-[var(--ink-muted)];
+  }
+
+  .p-card,
+  .p-dialog .p-dialog-header,
+  .p-dialog .p-dialog-content {
+    @apply border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-none;
+  }
+
+  .p-dialog {
+    @apply overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-2xl;
+  }
+
+  .p-dialog .p-dialog-header {
+    @apply px-6 py-5 font-display;
+  }
+
+  .p-dialog .p-dialog-content {
+    @apply px-6 pb-6;
+  }
+
+  .p-datatable {
+    @apply overflow-hidden bg-[var(--surface)];
+  }
+
+  .p-datatable .p-datatable-table {
+    @apply w-full;
+  }
+
+  .p-datatable .p-datatable-thead > tr > th,
+  .p-datatable .p-datatable-tbody > tr > td {
+    @apply border-[var(--line)] text-[var(--ink)];
+  }
+
+  .p-datatable .p-datatable-thead > tr > th {
+    @apply bg-[var(--surface-muted)] px-5 py-3 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--ink-muted)];
+  }
+
+  .p-datatable .p-datatable-thead > tr > th .p-sortable-column-icon {
+    @apply ml-1 text-[var(--ink-muted)];
+  }
+
+  .p-datatable .p-datatable-tbody > tr > td {
+    @apply px-5 py-4 text-xs;
+  }
+
+  .p-datatable .p-datatable-tbody > tr {
+    @apply bg-[var(--surface)] transition-colors;
+  }
+
+  .p-datatable .p-datatable-tbody > tr:hover {
+    @apply bg-[var(--surface-soft)];
+  }
+
+  .p-checkbox .p-checkbox-box {
+    @apply rounded-md border-[var(--line)] bg-[var(--surface)] transition;
+  }
+
+  .p-checkbox.p-checkbox-checked .p-checkbox-box {
+    @apply border-[var(--brand-dark)] bg-[var(--brand-dark)];
+  }
+
+  .p-badge.p-badge-info,
+  .p-badge.p-badge-success {
+    @apply bg-[var(--brand-soft)] text-[var(--brand-dark)];
+  }
+
+  .p-badge.p-badge-warning {
+    @apply bg-[#f5e8c9] text-[#997219];
+  }
+
+  .p-badge.p-badge-danger {
+    @apply bg-[#f5e0d9] text-[#a95d4e];
+  }
+
+  .p-badge {
+    @apply rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide;
+  }
+
+  .p-select,
+  .p-inputnumber,
+  .p-inputnumber-input {
+    @apply w-full;
+  }
+
+  .p-inputnumber {
+    @apply inline-flex;
+  }
+
+  .p-inputnumber .p-inputnumber-input {
+    @apply min-h-11;
+  }
+}
+
+/* Tooltip Portal Styles */
+.app-tooltip-portal {
+  z-index: 2147483647 !important;
+  position: fixed !important;
+}
