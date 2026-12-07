@@ -9,7 +9,7 @@ from `dusethotels.com`; the API and the admin dashboard are being added next to 
 ```
 apps/
 ├── web/          @duset/web        Vue 3 + Vite guest website (the original app)
-├── api/          @duset/api        NestJS service: /api/health, Swagger at /docs, Prisma + PostgreSQL
+├── api/          @duset/api        NestJS service: /api/health, Swagger at /docs (opt-in), Prisma + PostgreSQL
 └── dashboard/                      placeholder — the Angular admin dashboard mounts here
 packages/
 └── shared/       @duset/shared     TypeScript contracts (Room, Booking, Guest, AuthUser) + DTO types
@@ -61,7 +61,8 @@ The same commands also work per workspace, e.g. `npm run build -w @duset/web` or
 | --- | --- | --- |
 | `DATABASE_URL` | `apps/api` | PostgreSQL connection string for Prisma |
 | `PORT` | `apps/api` | HTTP port (default 3000) |
-| `CORS_ORIGIN` | `apps/api` | Allowed origin(s), comma-separated; `*` allows any |
+| `CORS_ORIGIN` | `apps/api` | Comma-separated allowlist of the browser origins allowed to call the API with credentials; empty means same-origin only |
+| `ENABLE_SWAGGER` | `apps/api` | `true` serves the Swagger UI at `/docs` (ignored when `NODE_ENV` is `production`); off by default |
 
 The website needs no environment variables.
 
@@ -179,8 +180,8 @@ Everything on the site is real content pulled from <https://dusethotels.com>:
 NestJS (latest stable major, TypeScript, ESM) with:
 
 - `GET /api/health` → `{ "status": "ok", "uptime": 12 }`
-- Swagger UI at `/docs`
-- global prefix `/api`, `helmet`, CORS from `CORS_ORIGIN`
+- Swagger UI at `/docs`, served only when `ENABLE_SWAGGER=true` and `NODE_ENV` is not `production`
+- global prefix `/api`, `helmet`, CORS limited to the `CORS_ORIGIN` allowlist (no CORS headers at all when it is unset)
 - `ValidationPipe` (`whitelist`, `transform`) applied globally — DTOs use `class-validator` / `class-transformer`
 - Prisma + PostgreSQL behind `PrismaModule` / `PrismaService` (`apps/api/prisma/schema.prisma`)
 - boots without a database: the Prisma client connects lazily on first query
