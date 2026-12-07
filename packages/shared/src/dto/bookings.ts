@@ -23,6 +23,11 @@ export interface ListBookingsResponse {
   bookings: Booking[]
 }
 
+/** One booking by its reference (`DUS-XXXXXX`). */
+export interface GetBookingResponse {
+  booking: Booking
+}
+
 export interface CancelBookingRequest {
   id: string
 }

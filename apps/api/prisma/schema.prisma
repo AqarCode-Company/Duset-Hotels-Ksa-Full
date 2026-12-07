@@ -38,6 +38,7 @@ model Room {
   currency           String        @default("SAR")
   position           Int
   amenities          RoomAmenity[]
+  bookings           Booking[]
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
@@ -112,4 +113,77 @@ model GalleryImage {
 
   @@unique([categoryId, url])
   @@index([categoryId, position])
+}
+
+/// Who an account is: a guest of the website, or hotel staff.
+enum UserRole {
+  GUEST
+  STAFF
+}
+
+/// A guest account. Staff accounts are the same record with role STAFF.
+model User {
+  id           String    @id @default(cuid())
+  /// Always stored lower-cased and trimmed; the unique index is the login key.
+  email        String    @unique
+  /// scrypt hash — see apps/api/src/auth/password.service.ts. Never a plain password.
+  passwordHash String
+  name         String
+  /// Empty string when the guest did not give one at sign-up.
+  phone        String    @default("")
+  role         UserRole  @default(GUEST)
+  bookings     Booking[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([role])
+}
+
+/// A reservation for one room type between two dates.
+///
+/// Money is stored in the currency's minor unit (halalas) like the catalog, and
+/// converted to major units only in the API response the website already reads.
+/// Every amount is computed by the API; a client's numbers are never trusted.
+model Booking {
+  /// The reference the guest sees, e.g. "DUS-4F7K2Q". Also the primary key.
+  id                String        @id
+  roomId            String
+  room              Room          @relation(fields: [roomId], references: [id])
+  /// The account that booked, when the request carried a valid token.
+  userId            String?
+  user              User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// Calendar dates, no time of day. A stay is [checkIn, checkOut).
+  checkIn           DateTime      @db.Date
+  checkOut          DateTime      @db.Date
+  nights            Int
+  adults            Int
+  children          Int           @default(0)
+  guestName         String
+  email             String
+  phone             String
+  /// Local arrival time, HH:mm.
+  arrivalTime       String
+  requests          String        @default("")
+  promo             String?
+  /// Nightly rate at the time of booking, in halalas.
+  ratePerNightMinor Int
+  subtotalMinor     Int
+  discountMinor     Int           @default(0)
+  vatMinor          Int
+  totalMinor        Int
+  currency          String        @default("SAR")
+  status            BookingStatus @default(CONFIRMED)
+  cancelledAt       DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([userId, checkIn])
+  @@index([roomId, checkIn, checkOut])
+  @@index([email])
+  @@index([status])
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
 }

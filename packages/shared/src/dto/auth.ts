@@ -29,3 +29,7 @@ export interface RegisterResponse {
   user: AuthUser
   token: string
 }
+
+export interface GetMeResponse {
+  user: AuthUser
+}
