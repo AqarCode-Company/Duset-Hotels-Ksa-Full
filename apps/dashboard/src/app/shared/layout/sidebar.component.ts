@@ -79,10 +79,20 @@ interface NavItem {
         </button>
 
         <button
+          *ngIf="isMobileSidebarOpen()"
           type="button"
           (click)="closeMobileSidebar()"
           class="flex h-10 w-full items-center justify-center gap-2 rounded-lg text-xs font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] md:hidden">
           <i class="pi pi-times text-sm"></i> Close menu
+        </button>
+
+        <button
+          *ngIf="!isMobileSidebarOpen()"
+          type="button"
+          (click)="openMobileSidebar()"
+          class="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] md:hidden"
+          aria-label="Open menu">
+          <i class="pi pi-bars text-base"></i>
         </button>
       </div>
     </aside>
@@ -140,5 +150,9 @@ export class SidebarComponent {
 
   closeMobileSidebar(): void {
     this.sidebarService.closeMobileSidebar();
+  }
+
+  openMobileSidebar(): void {
+    this.sidebarService.openMobileSidebar();
   }
 }
