@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { SidebarService } from '../../services/sidebar.service';
@@ -21,8 +21,8 @@ import { TooltipComponent } from '../ui/tooltip.component';
           <i class="pi pi-bars text-lg"></i>
         </button>
 
-        <!-- Same logo treatment as the website header: the mark alone, white padded, rounded -->
-        <a routerLink="/dashboard" class="flex shrink-0 items-center" aria-label="Duset Hotel Suites dashboard">
+        <!-- The sidebar carries the brand from md up; below that it is off-canvas, so the header keeps the mark. -->
+        <a routerLink="/dashboard" class="flex shrink-0 items-center md:hidden" aria-label="Duset Hotel Suites dashboard">
           <img
             src="/logos/duset-logo.webp"
             alt="Duset Hotel Suites"
@@ -54,24 +54,37 @@ import { TooltipComponent } from '../ui/tooltip.component';
           </app-tooltip>
 
           @if (auth.signedIn()) {
-            <div class="flex items-center gap-2 rounded-full border border-[var(--line)] py-1 pl-3 pr-1">
+            <div class="flex items-center gap-1.5 rounded-full border border-[var(--line)] py-1 pl-1.5 pr-1 sm:gap-2 sm:pl-3">
+              <a
+                routerLink="/account"
+                class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--brand-soft)] text-[10px] font-bold uppercase tracking-[0.04em] text-[var(--brand-dark)] sm:hidden"
+                [attr.aria-label]="'Account for ' + (auth.user()?.email ?? '')">
+                {{ initials() }}
+              </a>
               <span class="hidden max-w-[12rem] truncate text-[11px] font-semibold text-[var(--ink)] sm:block">
                 {{ auth.user()?.email }}
               </span>
               @if (auth.isStaff()) {
-                <span class="rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-[var(--brand-dark)]">
+                <span class="hidden rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-[var(--brand-dark)] sm:inline-block">
                   Staff
                 </span>
               }
               <a
                 routerLink="/account"
-                class="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]">
+                class="hidden rounded-full px-3 py-1.5 text-[11px] font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] sm:block">
                 Account
               </a>
               <button
                 type="button"
                 (click)="signOut()"
-                class="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]">
+                class="icon-button h-8 w-8 shrink-0 sm:hidden"
+                aria-label="Sign out">
+                <i class="pi pi-sign-out text-xs"></i>
+              </button>
+              <button
+                type="button"
+                (click)="signOut()"
+                class="hidden rounded-full px-3 py-1.5 text-[11px] font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] sm:block">
                 Sign out
               </button>
             </div>
@@ -89,6 +102,14 @@ export class HeaderComponent {
   readonly auth = inject(AuthService);
 
   readonly isDarkMode = signal(this.getInitialDarkMode());
+
+  /** Two letters for the round account button the header shows below sm. */
+  readonly initials = computed(() => {
+    const user = this.auth.user();
+    const parts = `${user?.name ?? ''} ${user?.email ?? ''}`.split(/[\s@._-]+/).filter(Boolean);
+    const letters = `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`;
+    return letters ? letters.toUpperCase() : '?';
+  });
 
   constructor() {
     effect(() => {

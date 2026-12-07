@@ -5,6 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import type { RoomCatalogItem } from '@duset/shared';
 import { CatalogService } from '../../core/api/catalog.service';
 import { describeError } from '../../core/api/describe-error';
+import { assetUrl } from '../../core/config/asset-url';
 
 type Status = 'loading' | 'ready' | 'error' | 'not-found';
 
@@ -58,7 +59,7 @@ type Status = 'loading' | 'ready' | 'error' | 'not-found';
         <section class="grid grid-cols-1 gap-5 xl:grid-cols-3">
           <div class="space-y-5 xl:col-span-2">
             <div class="surface-card overflow-hidden">
-              <img [src]="activeImage()" [alt]="room.nameEn" class="h-80 w-full object-cover" />
+              <img [src]="assetUrl(activeImage())" [alt]="room.nameEn" class="h-80 w-full object-cover" />
               @if (room.gallery.length > 1) {
                 <div class="flex gap-2 overflow-x-auto p-3">
                   @for (image of room.gallery; track image) {
@@ -69,7 +70,7 @@ type Status = 'loading' | 'ready' | 'error' | 'not-found';
                       [class.border-transparent]="image !== activeImage()"
                       (click)="activeImage.set(image)"
                     >
-                      <img [src]="image" [alt]="room.nameEn" class="h-full w-full object-cover" loading="lazy" />
+                      <img [src]="assetUrl(image)" [alt]="room.nameEn" class="h-full w-full object-cover" loading="lazy" />
                     </button>
                   }
                 </div>
@@ -102,7 +103,7 @@ type Status = 'loading' | 'ready' | 'error' | 'not-found';
               <ul class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 @for (amenity of room.amenities; track amenity.slug) {
                   <li class="flex items-center gap-3 rounded-xl border border-[var(--line)] px-3 py-2.5">
-                    <img [src]="amenity.icon" [alt]="amenity.nameEn" class="h-6 w-6 object-contain" loading="lazy" />
+                    <img [src]="assetUrl(amenity.icon)" [alt]="amenity.nameEn" class="h-6 w-6 object-contain" loading="lazy" />
                     <span class="text-xs font-semibold text-[var(--ink)]">{{ amenity.nameEn }}</span>
                   </li>
                 } @empty {
@@ -150,6 +151,7 @@ type Status = 'loading' | 'ready' | 'error' | 'not-found';
   `,
 })
 export class RoomDetailComponent implements OnInit {
+  protected readonly assetUrl = assetUrl;
   private readonly catalog = inject(CatalogService);
   private readonly route = inject(ActivatedRoute);
 
