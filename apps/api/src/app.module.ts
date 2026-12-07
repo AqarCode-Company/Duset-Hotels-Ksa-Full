@@ -7,8 +7,8 @@ import { PrismaModule } from './prisma/prisma.module.js'
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      // apps/api/.env first, then the repo-root .env.
-      envFilePath: ['.env', '../../.env'],
+      // apps/api/.env — the same file Prisma reads for DATABASE_URL.
+      envFilePath: '.env',
     }),
     PrismaModule,
   ],

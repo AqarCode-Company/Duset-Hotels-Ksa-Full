@@ -14,7 +14,7 @@ Inside `apps/api`: `npm run start:dev` (watch), `npm run start` (nest start),
 
 - Prefix: every route is under `/api` (`GET /api/health` → `{ status, uptime }`).
 - Docs: Swagger UI at `/docs`.
-- Config: `PORT`, `CORS_ORIGIN`, `DATABASE_URL` from `apps/api/.env` or the repo-root `.env` (see `.env.example`).
+- Config: copy `apps/api/.env.example` to `apps/api/.env` — that single file holds `DATABASE_URL`, `PORT`, `CORS_ORIGIN`, `ENABLE_SWAGGER` and `NODE_ENV`, and Prisma reads it too.
 - Data layer: Prisma + PostgreSQL, isolated in `src/prisma` (`PrismaModule` / `PrismaService`).
   Nothing Prisma-specific is exposed to controllers or `@duset/shared`.
 - The service starts without a database: the Prisma client connects lazily on the

@@ -27,3 +27,13 @@ export interface Booking {
   /** Epoch milliseconds, as stored by the website. */
   createdAt: number
 }
+
+export interface PaymentCard {
+  id: string
+  brand: 'visa' | 'mastercard'
+  last4: string
+  expMonth: string
+  expYear: string
+  nameOnCard: string
+  isDefault: boolean
+}

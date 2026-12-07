@@ -18,7 +18,8 @@ docs/
 ```
 
 npm workspaces: `apps/*` and `packages/*`. One `package.json` at the root, one
-`package-lock.json` at the root, one `.env.example` at the root.
+`package-lock.json` at the root. Environment files live in `apps/api` (see
+Environment below).
 
 ## Requirements
 
@@ -54,15 +55,17 @@ The same commands also work per workspace, e.g. `npm run build -w @duset/web` or
 
 ## Environment
 
-`.env.example` at the root lists every variable name (no values). Copy it to
-`.env` and fill it in; `apps/api` reads `apps/api/.env` first, then the root `.env`.
+Every API variable lives in `apps/api/.env`. Copy `apps/api/.env.example` to
+`apps/api/.env` and fill it in — Prisma and the API both read that file, so
+`npm run prisma:migrate -w @duset/api` works on the first try.
 
-| Variable | Used by | Meaning |
-| --- | --- | --- |
-| `DATABASE_URL` | `apps/api` | PostgreSQL connection string for Prisma |
-| `PORT` | `apps/api` | HTTP port (default 3000) |
-| `CORS_ORIGIN` | `apps/api` | Comma-separated allowlist of the browser origins allowed to call the API with credentials; empty means same-origin only |
-| `ENABLE_SWAGGER` | `apps/api` | `true` serves the Swagger UI at `/docs` (ignored when `NODE_ENV` is `production`); off by default |
+| Variable | Meaning |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string for Prisma (migrations, studio) and the app |
+| `PORT` | HTTP port; 3000 when unset or empty |
+| `CORS_ORIGIN` | Comma-separated allowlist of the browser origins allowed to call the API with credentials; empty means same-origin only |
+| `ENABLE_SWAGGER` | `true` serves the Swagger UI at `/docs` (ignored when `NODE_ENV` is `production`); off by default |
+| `NODE_ENV` | `development` by default; `production` keeps the Swagger UI off |
 
 The website needs no environment variables.
 

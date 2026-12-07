@@ -4,6 +4,9 @@
   "private": true,
   "description": "Official website of Duset Hotel Suites — 71 luxury rooms with 24hrs service in the heart of Riyadh, Saudi Arabia.",
   "type": "module",
+  "engines": {
+    "node": ">=22.22.3"
+  },
   "scripts": {
     "dev": "vite",
     "build": "run-p type-check \"build-only {@}\" --",

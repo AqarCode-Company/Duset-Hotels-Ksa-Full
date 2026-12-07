@@ -1,5 +1,5 @@
 export type { Room } from './domain/room.js'
-export type { Booking, BookingStatus } from './domain/booking.js'
+export type { Booking, BookingStatus, PaymentCard } from './domain/booking.js'
 export type { Guest } from './domain/guest.js'
 export type { AuthUser } from './domain/auth.js'
 

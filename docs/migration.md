@@ -36,7 +36,7 @@ with `git mv`, so file history follows it.
 | --- | --- |
 | `package.json` | root workspace manifest (`apps/*`, `packages/*`), `private: true`, workspace scripts |
 | `package-lock.json` | the single lockfile for every workspace |
-| `.env.example` | variable names only: `DATABASE_URL`, `PORT`, `CORS_ORIGIN` (comma-separated allowlist; empty means same-origin only) and `ENABLE_SWAGGER` (mounts `/docs`; ignored when `NODE_ENV=production`) |
+| `apps/api/.env.example` | the API's variable names only: `DATABASE_URL`, `PORT`, `CORS_ORIGIN` (comma-separated allowlist; empty means same-origin only), `ENABLE_SWAGGER` (mounts `/docs`; ignored when `NODE_ENV=production`) and `NODE_ENV`. Copy it to `apps/api/.env`, the file Prisma and the API both read |
 | `apps/api/` | new NestJS service (`@duset/api`): `/api/health`, Swagger at `/docs`, Prisma + PostgreSQL behind `PrismaModule` |
 | `apps/dashboard/` | placeholder, one README |
 | `packages/shared/` | `@duset/shared`: TypeScript contracts (`Room`, `Booking`, `Guest`, `AuthUser`) and auth/rooms/bookings DTO types |

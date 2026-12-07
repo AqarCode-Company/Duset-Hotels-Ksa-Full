@@ -14,7 +14,8 @@ docs/migration.md                  what moved where in the monorepo restructure
 ```
 
 npm workspaces (`apps/*`, `packages/*`), one root `package.json`, one root
-`package-lock.json`, one root `.env.example`. Never add a second lockfile.
+`package-lock.json`. Environment files live in `apps/api` (`apps/api/.env.example`).
+Never add a second lockfile.
 
 ## Commands (from the repo root)
 

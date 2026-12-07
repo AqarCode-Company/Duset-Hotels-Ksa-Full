@@ -10,7 +10,8 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule)
   const config = app.get(ConfigService)
 
-  const port = Number(config.get<string>('PORT') ?? 3000)
+  // An empty or blank PORT would otherwise parse to 0 and bind a random port.
+  const port = Number((config.get<string>('PORT') ?? '').trim() || 3000)
 
   // CORS_ORIGIN is a comma-separated allowlist of origins. With credentials
   // enabled, a wildcard would let any site call the API with a visitor's
@@ -20,7 +21,10 @@ async function bootstrap(): Promise<void> {
     .split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0)
-  const allowedOrigins = configuredOrigins.filter((origin) => origin !== '*')
+  // A trailing slash never matches the browser's Origin header, so drop it.
+  const allowedOrigins = configuredOrigins
+    .filter((origin) => origin !== '*')
+    .map((origin) => origin.replace(/\/+$/, ''))
 
   if (allowedOrigins.length !== configuredOrigins.length) {
     console.warn('CORS_ORIGIN contains "*", which cannot be combined with credentials; ignoring it.')
