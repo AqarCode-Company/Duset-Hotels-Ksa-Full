@@ -11,7 +11,14 @@ import type { Request } from 'express'
 import { AUTH_CONFIG, type AuthConfig } from './auth.config.js'
 import { AuthService } from './auth.service.js'
 import type { AuthenticatedUser } from './auth.types.js'
-import { assertAllowedOrigin, CSRF_HEADER, csrfMatches, isStateChanging, readCookie } from './session-cookie.js'
+import {
+  assertAllowedOrigin,
+  CSRF_HEADER,
+  csrfMatches,
+  isStateChanging,
+  readCookie,
+  requestHosts,
+} from './session-cookie.js'
 
 export type RequestWithSession = Request & { user?: AuthenticatedUser; sessionToken?: string }
 
@@ -64,7 +71,7 @@ export class JwtAuthGuard implements CanActivate {
   }
 
   private assertSameSiteIntent(request: Request, token: string): void {
-    assertAllowedOrigin(request.headers.origin, this.config.allowedOrigins)
+    assertAllowedOrigin(request.headers.origin, this.config.allowedOrigins, requestHosts(request.headers))
 
     const presented = request.headers[CSRF_HEADER]
     const value = Array.isArray(presented) ? presented[0] : presented

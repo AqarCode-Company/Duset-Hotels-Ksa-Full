@@ -16,7 +16,7 @@ import { CurrentUser } from './current-user.decorator.js'
 import { JwtAuthGuard, type RequestWithSession } from './jwt-auth.guard.js'
 import type { AuthenticatedUser } from './auth.types.js'
 import { fromAuthenticatedUser } from './auth.mapper.js'
-import { assertAllowedOrigin, cookieOptions, csrfTokenFor } from './session-cookie.js'
+import { assertAllowedOrigin, cookieOptions, csrfTokenFor, requestHosts } from './session-cookie.js'
 import { AttemptLimiter } from './attempt-limiter.js'
 
 @ApiTags('auth')
@@ -68,13 +68,18 @@ export class AuthController {
 
   /**
    * Ends the session by clearing the cookie. It needs no session and no CSRF
-   * token: the worst a forged call can do is sign a visitor out, and an expired
-   * session must still be able to clear its stale cookie.
+   * token, so an expired session can still clear its stale cookie; the Origin
+   * check is what stops another site from signing a visitor out at will.
    */
   @Post('logout')
   @HttpCode(204)
   @ApiOperation({ summary: 'Sign out (clears the session cookie)' })
-  logout(@Res({ passthrough: true }) res: Response): void {
+  logout(@Req() request: RequestWithSession, @Res({ passthrough: true }) res: Response): void {
+    assertAllowedOrigin(
+      request.headers.origin,
+      this.config.allowedOrigins,
+      requestHosts(request.headers),
+    )
     res.clearCookie(this.config.cookie.name, cookieOptions(this.config.cookie))
   }
 
@@ -121,7 +126,11 @@ export class AuthController {
 
   /** Origin check plus the password attempt limit, for every route that takes a password. */
   private guardPasswordAttempt(request: RequestWithSession, email: string): void {
-    assertAllowedOrigin(request.headers.origin, this.config.allowedOrigins)
+    assertAllowedOrigin(
+      request.headers.origin,
+      this.config.allowedOrigins,
+      requestHosts(request.headers),
+    )
     this.limiter.hit(
       this.keyFor(request, email),
       AuthController.PASSWORD_LIMIT,

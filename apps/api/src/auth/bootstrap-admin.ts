@@ -14,6 +14,9 @@ export type AdminBootstrapResult = 'created' | 'already-exists'
 
 /** Long enough that a guessed or reused password is unlikely; there is no default. */
 export const MIN_ADMIN_PASSWORD = 12
+/** The API refuses longer passwords at sign-in (LoginDto), so a longer one here would be unusable. */
+export const MAX_ADMIN_PASSWORD = 128
+const MAX_EMAIL_LENGTH = 254
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
@@ -53,6 +56,14 @@ export const bootstrapAdmin = async (
 
   if (password.length < MIN_ADMIN_PASSWORD) {
     throw new AdminBootstrapError(`ADMIN_PASSWORD must be at least ${MIN_ADMIN_PASSWORD} characters.`)
+  }
+  // Sign-in rejects anything longer, so creating such an account would make it
+  // impossible to use, and a later run would not repair it.
+  if (password.length > MAX_ADMIN_PASSWORD) {
+    throw new AdminBootstrapError(`ADMIN_PASSWORD must be at most ${MAX_ADMIN_PASSWORD} characters.`)
+  }
+  if (email.length > MAX_EMAIL_LENGTH) {
+    throw new AdminBootstrapError('ADMIN_EMAIL is too long.')
   }
 
   await store.user.create({

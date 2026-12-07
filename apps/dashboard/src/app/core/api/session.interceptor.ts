@@ -40,21 +40,37 @@ export const sessionInterceptor: HttpInterceptorFn = (request, next) => {
     void router.navigate(['/sign-in'], { queryParams: { returnUrl: router.url } });
   };
 
+  /** A 401 means the session is gone, whoever asked; the retry is included. */
+  const handleFailure = (error: unknown): void => {
+    // The guard's first /auth/me check decides for itself where to send the person.
+    const guardCheck = request.url.endsWith('/auth/me') && !auth.isVerified;
+    if (
+      error instanceof HttpErrorResponse &&
+      error.status === 401 &&
+      !request.url.endsWith('/auth/logout') &&
+      !guardCheck
+    ) {
+      endSession();
+    }
+  };
+
   return next(withCsrf(request)).pipe(
     catchError((error: unknown) => {
       if (isApiCall(request) && !SAFE_METHODS.has(request.method) && isCsrfRefusal(error)) {
-        return auth.refresh().pipe(switchMap(() => next(withCsrf(request))));
+        // The retry can fail too (the session expired in between), so it runs
+        // through the same check instead of leaving a dead session on screen.
+        return auth.refresh().pipe(
+          switchMap(() =>
+            next(withCsrf(request)).pipe(
+              catchError((retryError: unknown) => {
+                handleFailure(retryError);
+                return throwError(() => retryError);
+              }),
+            ),
+          ),
+        );
       }
-      // The guard's first /auth/me check decides for itself where to send the person.
-      const guardCheck = request.url.endsWith('/auth/me') && !auth.isVerified;
-      if (
-        error instanceof HttpErrorResponse &&
-        error.status === 401 &&
-        !request.url.endsWith('/auth/logout') &&
-        !guardCheck
-      ) {
-        endSession();
-      }
+      handleFailure(error);
       return throwError(() => error);
     }),
   );

@@ -19,7 +19,13 @@ interface Window {
  */
 @Injectable()
 export class AttemptLimiter {
+  /** How many keys may be remembered at once. */
+  private static readonly MAX_KEYS = 5_000
+  /** How often expired windows are swept, so a burst does not rescan on every try. */
+  private static readonly PRUNE_EVERY_MS = 1_000
+
   private readonly windows = new Map<string, Window>()
+  private lastPrune = 0
 
   /** Records one attempt for `key`; throws 429 once `limit` is passed in the window. */
   hit(key: string, limit: number, windowMs: number, now = Date.now()): void {
@@ -47,10 +53,23 @@ export class AttemptLimiter {
   }
 
   private prune(now: number): void {
-    // Bounded memory: drop expired windows instead of growing forever.
-    if (this.windows.size < 1000) return
+    // Bounded memory and bounded work: sweep at most once a second, and only
+    // when there is something to sweep.
+    const full = this.windows.size >= AttemptLimiter.MAX_KEYS
+    if (!full && now - this.lastPrune < AttemptLimiter.PRUNE_EVERY_MS) return
+    this.lastPrune = now
+
     for (const [key, window] of this.windows) {
       if (window.resetAt <= now) this.windows.delete(key)
+    }
+    // A flood of distinct keys can outrun the expiries; drop the oldest so the
+    // map cannot grow without limit. Under such a flood the oldest keys get a
+    // fresh window, which is the price of a fixed memory ceiling.
+    let excess = this.windows.size - AttemptLimiter.MAX_KEYS
+    for (const key of this.windows.keys()) {
+      if (excess <= 0) break
+      this.windows.delete(key)
+      excess -= 1
     }
   }
 }

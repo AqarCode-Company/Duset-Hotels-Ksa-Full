@@ -74,10 +74,18 @@ Scripts on the page cannot read it, and no token is returned in a response body.
 - **CSRF.** A cookie rides along on requests another site triggers, so every
   state-changing request (anything but GET/HEAD/OPTIONS) must send the session's
   token in `X-CSRF-Token`. The token is an HMAC of the session token; the apps
-  get it from sign-in or `/auth/me` and keep it in memory. When `CORS_ORIGIN` is
-  set, the request's `Origin` must also be on that list. There is no
-  `Authorization: Bearer` support: nothing needs it, and a header token is the
-  thing this change removes from `localStorage`.
+  get it from sign-in or `/auth/me` and keep it in memory. The `Origin` is
+  checked on every route that takes a password or sets or clears the cookie: it
+  must be on `CORS_ORIGIN`, or - when no allowlist is set - on the host the
+  request was addressed to, so a form on another site cannot plant or clear a
+  session. There is no `Authorization: Bearer` support: nothing needs it, and a
+  header token is the thing this change removes from `localStorage`.
+- **Attempt limit.** Login, registration, change-password and change-email count
+  attempts per address and email (ten per quarter hour) and answer `429` past
+  that, so a password cannot be guessed and scrypt cannot be used to burn the
+  server. A successful sign-in clears the count. The API trusts one proxy hop
+  (`trust proxy`), so behind Vercel the address is the visitor's and not the
+  proxy's.
 - **CORS.** `CORS_ORIGIN` is the allowlist of origins allowed to call with
   credentials (`*` is ignored). Leave it empty and put the apps behind a
   same-origin rewrite (`/api` on the app's own host) and no CORS is needed.

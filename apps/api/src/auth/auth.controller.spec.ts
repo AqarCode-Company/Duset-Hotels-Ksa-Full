@@ -29,8 +29,12 @@ const fakeResponse = () => {
   return { res, calls }
 }
 
-const request = (over: { ip?: string; origin?: string } = {}) =>
-  ({ ip: over.ip ?? '203.0.113.9', headers: { origin: over.origin }, socket: {} }) as never
+const request = (over: { ip?: string; origin?: string; host?: string; forwardedHost?: string } = {}) =>
+  ({
+    ip: over.ip ?? '203.0.113.9',
+    headers: { origin: over.origin, host: over.host, 'x-forwarded-host': over.forwardedHost },
+    socket: {},
+  }) as never
 
 const controllerFor = async (cfg: AuthConfig, limiter = new AttemptLimiter()) => {
   const token = await jwt.signAsync({ sub: 'user-1' })
@@ -100,7 +104,7 @@ describe('AuthController (session cookie)', () => {
     const { controller } = await controllerFor(config({ sameSite: 'none', domain: '.example.com' }))
     const { res, calls } = fakeResponse()
 
-    controller.logout(res)
+    controller.logout(request(), res)
 
     expect(calls.cleared[0]).toEqual([
       'duset_session',
@@ -137,6 +141,52 @@ describe('AuthController (session cookie)', () => {
 
     expect(status).toBe(200)
     expect(calls.set).toHaveLength(1)
+  })
+
+  it('refuses a cross-site sign-in even when no allowlist is configured', async () => {
+    // The documented same-origin deployment sets no CORS_ORIGIN, so the check
+    // falls back to the host the request was addressed to.
+    const { controller } = await controllerFor(config())
+    const { res, calls } = fakeResponse()
+
+    const status = await statusOf(() =>
+      controller.login(
+        { email: 'a@example.test', password: 'secret1' },
+        request({ origin: 'https://evil.test', host: 'duset.sa' }),
+        res,
+      ),
+    )
+
+    expect(status).toBe(403)
+    expect(calls.set).toHaveLength(0)
+  })
+
+  it('accepts the site\'s own origin when no allowlist is configured', async () => {
+    const { controller } = await controllerFor(config())
+    const { res, calls } = fakeResponse()
+
+    const status = await statusOf(() =>
+      controller.login(
+        { email: 'a@example.test', password: 'secret1' },
+        request({ origin: 'https://duset.sa', host: 'duset.sa' }),
+        res,
+      ),
+    )
+
+    expect(status).toBe(200)
+    expect(calls.set).toHaveLength(1)
+  })
+
+  it('refuses a cross-site sign-out and leaves the cookie alone', async () => {
+    const { controller } = await controllerFor(config())
+    const { res, calls } = fakeResponse()
+
+    const status = await statusOf(async () =>
+      controller.logout(request({ origin: 'https://evil.test', host: 'duset.sa' }), res),
+    )
+
+    expect(status).toBe(403)
+    expect(calls.cleared).toHaveLength(0)
   })
 
   it('stops password guessing after ten tries from one address, and leaves others alone', async () => {

@@ -40,16 +40,54 @@ export const readCookie = (header: string | undefined, name: string): string | n
   return null
 }
 
-/**
- * The Origin check both the guard and the sign-in routes use: a request that
- * names an Origin must come from one on the allowlist. Setting a session cookie
- * is a state change too, so sign-in and registration run this as well.
- */
-export const assertAllowedOrigin = (origin: string | undefined, allowedOrigins: string[]): void => {
-  if (!origin || allowedOrigins.length === 0) return
-  if (!allowedOrigins.includes(origin)) {
-    throw new ForbiddenException('This origin is not allowed to sign in here')
+const hostOf = (value: string): string => {
+  try {
+    return new URL(value).host.toLowerCase()
+  } catch {
+    return ''
   }
+}
+
+/** The host(s) this request arrived on, as a proxy forwarded them and as the browser addressed them. */
+export const requestHosts = (headers: Record<string, string | string[] | undefined>): string[] => {
+  const hosts: string[] = []
+  for (const name of ['x-forwarded-host', 'host']) {
+    const raw = headers[name]
+    for (const value of Array.isArray(raw) ? raw : raw ? [raw] : []) {
+      for (const part of value.split(',')) {
+        const host = part.trim().toLowerCase()
+        if (host) hosts.push(host)
+      }
+    }
+  }
+  return hosts
+}
+
+/**
+ * The Origin check the guard and every route that sets or clears a session run.
+ *
+ * A request that names an Origin must come from the allowlist. When no
+ * allowlist is configured - the documented same-origin deployment - it must at
+ * least come from the host the request was addressed to. That fallback is what
+ * makes the check do something by default: a page on another site cannot submit
+ * a form that plants or clears a session, because SameSite limits when a cookie
+ * is sent, not when one is set or deleted.
+ */
+export const assertAllowedOrigin = (
+  origin: string | undefined,
+  allowedOrigins: string[],
+  hosts: string[] = [],
+): void => {
+  if (!origin) return
+  if (allowedOrigins.length > 0) {
+    if (!allowedOrigins.includes(origin)) {
+      throw new ForbiddenException('This origin is not allowed to sign in here')
+    }
+    return
+  }
+  const originHost = hostOf(origin)
+  if (originHost && hosts.includes(originHost)) return
+  throw new ForbiddenException('This origin is not allowed to sign in here')
 }
 
 export const cookieOptions = (config: SessionCookieConfig, maxAgeMs?: number): CookieOptions => ({

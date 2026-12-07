@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import { createHash, randomBytes } from 'node:crypto'
+import { Prisma } from '@prisma/client'
 import type { AuthUser } from '@duset/shared'
 import { PrismaService } from '../prisma/prisma.service.js'
 import { AUTH_CONFIG, type AuthConfig } from './auth.config.js'
@@ -47,16 +48,14 @@ export class AuthService {
       throw new ConflictException('An account with that email already exists')
     }
 
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        name: dto.name.trim(),
-        phone: (dto.phone ?? '').trim(),
-        passwordHash: await this.passwords.hash(dto.password),
-        // Public sign-up only ever makes guests. Staff accounts come from the
-        // admin bootstrap (npm run admin:create), never from this endpoint.
-        role: 'GUEST',
-      },
+    const user = await this.createUser({
+      email,
+      name: dto.name.trim(),
+      phone: (dto.phone ?? '').trim(),
+      passwordHash: await this.passwords.hash(dto.password),
+      // Public sign-up only ever makes guests. Staff accounts come from the
+      // admin bootstrap (npm run admin:create), never from this endpoint.
+      role: 'GUEST',
     })
 
     return {
@@ -114,7 +113,17 @@ export class AuthService {
       throw new ConflictException('An account with that email already exists')
     }
 
-    const updated = await this.prisma.user.update({ where: { id: user.id }, data: { email } })
+    let updated
+    try {
+      updated = await this.prisma.user.update({ where: { id: user.id }, data: { email } })
+    } catch (error) {
+      // The check above can pass a moment before someone else claims the
+      // address; the unique index is the real guard, so answer 409, not 500.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('An account with that email already exists')
+      }
+      throw error
+    }
     return toAuthUser(updated)
   }
 
@@ -131,6 +140,27 @@ export class AuthService {
     }
 
     return { id: user.id, ...toAuthUser(user), role: user.role === 'STAFF' ? 'staff' : 'guest' }
+  }
+
+  /**
+   * Creates the account, turning the unique-email race into the same 409 the
+   * availability check answers with instead of a 500 from the database.
+   */
+  private async createUser(data: {
+    email: string
+    name: string
+    phone: string
+    passwordHash: string
+    role: 'GUEST' | 'STAFF'
+  }) {
+    try {
+      return await this.prisma.user.create({ data })
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('An account with that email already exists')
+      }
+      throw error
+    }
   }
 
   private sign(user: { id: string; email: string; role: string; passwordHash: string }): Promise<string> {

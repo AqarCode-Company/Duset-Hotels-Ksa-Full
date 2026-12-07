@@ -102,6 +102,29 @@ const notifySessionEnd = () => {
   for (const handler of sessionEndHandlers) handler()
 }
 
+/**
+ * The session cookie is shared by every tab, so another tab can sign in as a
+ * different account (or sign out) without this one noticing. Adopt the change
+ * as soon as it is stored: the fresh session id makes replies to the old
+ * session's requests count as stale, and the caches drop the old account's data.
+ */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== null && event.key !== AUTH_KEY) return
+    const previous = state.value
+    const restored = readAuth()
+    if (!restored) {
+      if (!previous) return
+      state.value = null
+      notifySessionEnd()
+      return
+    }
+    if (previous && previous.user.email.toLowerCase() === restored.user.email.toLowerCase()) return
+    state.value = restored
+    notifySessionEnd()
+  })
+}
+
 export const useAuth = () => {
   const user = computed(() => state.value?.user ?? null)
   /** Identifies this sign-in, so a late reply can tell it belongs to an earlier one. */

@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import { ValidationPipe } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { NestFactory } from '@nestjs/core'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { AppModule } from './app.module.js'
 import { parseAllowedOrigins } from './auth/cors-origins.js'
@@ -25,8 +26,15 @@ async function loadHelmet(): Promise<HelmetFactory> {
 }
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule)
+  const app = await NestFactory.create<NestExpressApplication>(AppModule)
   const config = app.get(ConfigService)
+
+  // The API runs behind a proxy (Vercel, or any reverse proxy). Without this
+  // every visitor arrives with the proxy's address, so the password attempt
+  // limit would be shared by everybody and one attacker's wrong guesses could
+  // lock a real person out of their own account. One hop is what the documented
+  // deployment has.
+  app.set('trust proxy', 1)
 
   // An empty or blank PORT would otherwise parse to 0 and bind a random port.
   const port = Number((config.get<string>('PORT') ?? '').trim() || 3000)

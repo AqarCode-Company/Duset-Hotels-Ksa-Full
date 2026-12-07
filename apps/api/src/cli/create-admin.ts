@@ -9,14 +9,16 @@
  * the dashboard's Account page.
  */
 import { existsSync } from 'node:fs'
-import { PrismaClient } from '@prisma/client'
 import { AdminBootstrapError, bootstrapAdmin } from '../auth/bootstrap-admin.js'
 import { PasswordService } from '../auth/password.service.js'
+import { PrismaService } from '../prisma/prisma.service.js'
 
 const main = async (): Promise<number> => {
   if (existsSync('.env')) process.loadEnvFile('.env')
 
-  const prisma = new PrismaClient()
+  // PrismaService, not a bare client: database access in this repository stays
+  // behind the wrapper the API itself uses (AGENTS.md).
+  const prisma = new PrismaService()
   try {
     const result = await bootstrapAdmin(prisma, new PasswordService(), {
       email: process.env.ADMIN_EMAIL,
