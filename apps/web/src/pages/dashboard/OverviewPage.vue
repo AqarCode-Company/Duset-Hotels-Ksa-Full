@@ -11,7 +11,7 @@ import {
   Star,
 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { rooms } from '@/features/rooms/data/rooms'
+import { useRoomLookup } from '@/features/catalog/useRoomLookup'
 import { useBookingStore } from '@/features/booking/booking.store'
 import { useAuth } from '@/features/auth/useAuth'
 import { SITE } from '@/constants/site'
@@ -19,15 +19,13 @@ import AppStatusPill from '@/components/common/AppStatusPill.vue'
 import AppStatCard from '@/components/common/AppStatCard.vue'
 import AppButton from '@/components/common/AppButton.vue'
 
-const { t, tm, locale } = useI18n()
+const { t, locale } = useI18n()
 const { user } = useAuth()
 const { bookings, upcomingBookings, nightsBooked } = useBookingStore()
 
 const localeCode = computed(() => (locale.value === 'ar' ? 'ar-SA' : 'en-SA'))
 
-const roomName = (id: string) =>
-  (tm(`rooms.list.${id}`) as unknown as { name: string } | undefined)?.name ?? id
-const roomImage = (id: string) => rooms.find((room) => room.id === id)?.image ?? ''
+const { roomName, roomImage } = useRoomLookup()
 
 const next = computed(() => upcomingBookings()[0] ?? null)
 const recent = computed(() => [...bookings.value].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3))

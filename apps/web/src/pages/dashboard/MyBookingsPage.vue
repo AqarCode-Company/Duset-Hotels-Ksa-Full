@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { ArrowRight, CalendarX2, Inbox } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { rooms } from '@/features/rooms/data/rooms'
+import { useRoomLookup } from '@/features/catalog/useRoomLookup'
 import { useBookingStore } from '@/features/booking/booking.store'
 import { useToast } from '@/composables/useToast'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
@@ -10,7 +10,7 @@ import AppStatusPill from '@/components/common/AppStatusPill.vue'
 import AppBadge from '@/components/common/AppBadge.vue'
 import AppEmptyState from '@/components/common/AppEmptyState.vue'
 
-const { t, tm, locale } = useI18n()
+const { t, locale } = useI18n()
 const { bookings, cancelBooking } = useBookingStore()
 const toast = useToast()
 
@@ -19,9 +19,7 @@ type TabId = 'all' | 'upcoming' | 'past' | 'cancelled'
 const activeTab = ref<TabId>('all')
 const cancelTarget = ref<string | null>(null)
 
-const roomName = (id: string) =>
-  (tm(`rooms.list.${id}`) as unknown as { name: string } | undefined)?.name ?? id
-const roomImage = (id: string) => rooms.find((room) => room.id === id)?.image ?? ''
+const { roomName, roomImage } = useRoomLookup()
 
 const isUpcoming = (booking: { status: string; checkOut: string }) =>
   booking.status === 'confirmed' && new Date(booking.checkOut).getTime() >= Date.now()

@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, BedDouble, CalendarDays, Users } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { rooms } from '@/features/rooms/data/rooms'
+import { catalog } from '@/features/catalog/catalog.store'
+import { useLocalized } from '@/i18n/localized'
 import { isoDate } from '@/features/booking/dates'
 import AppSelect from '@/components/common/AppSelect.vue'
 import type { SelectOption } from '@/components/common/AppSelect.vue'
 import AppDatePicker from '@/components/common/AppDatePicker.vue'
 
-const { t, tm } = useI18n()
+const { t } = useI18n()
+const { pick } = useLocalized()
+const rooms = computed(() => catalog.rooms.data)
 const router = useRouter()
 
 const tomorrow = new Date()
@@ -17,18 +20,27 @@ tomorrow.setDate(tomorrow.getDate() + 1)
 const dayAfter = new Date(tomorrow)
 dayAfter.setDate(dayAfter.getDate() + 2)
 
-const roomId = ref(rooms[0]?.id ?? '')
+const roomId = ref('')
 const checkIn = ref(isoDate(tomorrow))
 const checkOut = ref(isoDate(dayAfter))
 const guests = ref(2)
 
 const roomName = (id: string) => {
-  const entry = tm(`rooms.list.${id}`) as unknown as { name: string } | undefined
-  return entry?.name ?? id
+  const room = rooms.value.find((item) => item.id === id)
+  return room ? pick(room.nameEn, room.nameAr) : id
 }
 
+// Take the first room once the catalog arrives, and keep the choice valid.
+watch(
+  rooms,
+  (list) => {
+    if (!list.some((room) => room.id === roomId.value)) roomId.value = list[0]?.id ?? ''
+  },
+  { immediate: true },
+)
+
 const roomOptions = computed<SelectOption[]>(() =>
-  rooms.map((room) => ({ label: roomName(room.id), value: room.id })),
+  rooms.value.map((room) => ({ label: roomName(room.id), value: room.id })),
 )
 const guestOptions = computed<SelectOption[]>(() =>
   Array.from({ length: 4 }, (_, index) => ({
@@ -44,6 +56,7 @@ const minCheckOut = computed(() => {
 })
 
 const submit = () => {
+  if (!roomId.value) return
   router.push({
     path: '/booking',
     query: { room: roomId.value, checkIn: checkIn.value, checkOut: checkOut.value, adults: String(guests.value) },

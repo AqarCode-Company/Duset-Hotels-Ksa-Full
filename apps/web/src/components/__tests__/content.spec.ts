@@ -3,10 +3,12 @@ import { mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import SectionHeading from '../common/SectionHeading.vue'
-import { rooms } from '../../features/rooms/data/rooms'
-import { amenities, coreFeatures } from '../../data/amenities'
-import { attractions } from '../../data/attractions'
-import { galleryCategories } from '../../data/gallery'
+import {
+  amenitiesFixture,
+  attractionsFixture,
+  galleryFixture,
+  roomsFixture,
+} from '../../test/fixtures/catalog'
 
 const localeFile = (lang: string, ns: string) =>
   JSON.parse(
@@ -63,28 +65,28 @@ describe('SectionHeading', () => {
   })
 })
 
-describe('rooms data', () => {
+describe('room content (as served by the API)', () => {
   it('lists the four Duset room types with unique slugs', () => {
-    expect(rooms).toHaveLength(4)
-    expect(new Set(rooms.map((room) => room.slug)).size).toBe(4)
-    for (const room of rooms) {
+    expect(roomsFixture).toHaveLength(4)
+    expect(new Set(roomsFixture.map((room) => room.slug)).size).toBe(4)
+    for (const room of roomsFixture) {
       expect(room.image).toMatch(/^\/images\/uploads\//)
       expect(room.gallery.length).toBeGreaterThan(0)
     }
   })
 
-  it('has a locale entry for every room in both languages', () => {
-    const enRooms = localeFile('en', 'rooms') as { list: Record<string, unknown> }
-    const arRooms = localeFile('ar', 'rooms') as { list: Record<string, unknown> }
-    for (const room of rooms) {
-      expect(enRooms.list[room.id], `en rooms.list.${room.id}`).toBeTruthy()
-      expect(arRooms.list[room.id], `ar rooms.list.${room.id}`).toBeTruthy()
-    }
+  it('keeps the published slugs, including the existing typo, so old links still resolve', () => {
+    expect(roomsFixture.map((room) => room.slug)).toEqual([
+      'deluxe-room',
+      'one-bed-room-apartment',
+      'excutive-two-bed-room',
+      'deluxe-two-bed-room',
+    ])
   })
 
   it('points every referenced image at an existing file in public/', () => {
     const publicDir = resolve(process.cwd(), 'public')
-    for (const room of rooms) {
+    for (const room of roomsFixture) {
       for (const image of [room.image, ...room.gallery]) {
         expect(() => readFileSync(resolve(publicDir, `.${image}`))).not.toThrow()
       }
@@ -100,39 +102,55 @@ describe('content completeness', () => {
     }
   })
 
-  it('ships all 19 amenities with existing local icons', () => {
-    expect(amenities.length).toBe(19)
+  it('serves every amenity with a name in both languages and an existing icon', () => {
+    expect(amenitiesFixture).toHaveLength(20)
     const publicDir = resolve(process.cwd(), 'public')
-    for (const amenity of [...amenities, ...coreFeatures]) {
+    for (const amenity of amenitiesFixture) {
       expect(() => readFileSync(resolve(publicDir, `.${amenity.icon}`))).not.toThrow()
-      const enAmenities = localeFile('en', 'amenities') as { items: Record<string, string> }
-      const arAmenities = localeFile('ar', 'amenities') as { items: Record<string, string> }
-      expect(enAmenities.items[amenity.key]).toBeTruthy()
-      expect(arAmenities.items[amenity.key]).toBeTruthy()
+      expect(amenity.nameEn.length, `${amenity.slug} nameEn`).toBeGreaterThan(0)
+      expect(amenity.nameAr.length, `${amenity.slug} nameAr`).toBeGreaterThan(0)
     }
   })
 
-  it('ships the 9 attractions and a key for each', () => {
-    expect(attractions.length).toBe(9)
-    expect(attractions.map((attraction) => attraction.key)).toContain('cenomiMall')
-    const en = localeFile('en', 'attractions') as { items: Record<string, string> }
-    const ar = localeFile('ar', 'attractions') as { items: Record<string, string> }
-    for (const attraction of attractions) {
-      expect(en.items[attraction.key]).toBeTruthy()
-      expect(ar.items[attraction.key]).toBeTruthy()
+  it('marks the eight "every room includes" amenities, and every room carries them', () => {
+    const core = amenitiesFixture.filter((amenity) => amenity.isCore)
+    expect(core.map((amenity) => amenity.slug).sort()).toEqual([
+      'airConditioner',
+      'cableTv',
+      'coffeeMachine',
+      'dailyHousekeeping',
+      'freeParking',
+      'freeWifi',
+      'refrigerator',
+      'roomService',
+    ])
+    for (const room of roomsFixture) {
+      expect(room.amenities.map((amenity) => amenity.slug).sort()).toEqual(
+        core.map((amenity) => amenity.slug).sort(),
+      )
     }
   })
 
-  it('ships all gallery photos with existing local files', () => {
+  it('serves the 9 attractions with a name in both languages and an existing image', () => {
+    expect(attractionsFixture).toHaveLength(9)
+    expect(attractionsFixture.map((attraction) => attraction.slug)).toContain('cenomiMall')
     const publicDir = resolve(process.cwd(), 'public')
-    const en = localeFile('en', 'gallery') as { categories: Record<string, string> }
-    const ar = localeFile('ar', 'gallery') as { categories: Record<string, string> }
-    for (const category of galleryCategories) {
+    for (const attraction of attractionsFixture) {
+      expect(attraction.nameEn.length, `${attraction.slug} nameEn`).toBeGreaterThan(0)
+      expect(attraction.nameAr.length, `${attraction.slug} nameAr`).toBeGreaterThan(0)
+      expect(() => readFileSync(resolve(publicDir, `.${attraction.image}`))).not.toThrow()
+    }
+  })
+
+  it('serves all gallery photos with existing local files', () => {
+    const publicDir = resolve(process.cwd(), 'public')
+    expect(galleryFixture).toHaveLength(5)
+    for (const category of galleryFixture) {
       expect(category.images.length).toBeGreaterThan(0)
-      expect(en.categories[category.id]).toBeTruthy()
-      expect(ar.categories[category.id]).toBeTruthy()
+      expect(category.nameEn.length, `${category.slug} nameEn`).toBeGreaterThan(0)
+      expect(category.nameAr.length, `${category.slug} nameAr`).toBeGreaterThan(0)
       for (const image of category.images) {
-        expect(() => readFileSync(resolve(publicDir, `.${image}`))).not.toThrow()
+        expect(() => readFileSync(resolve(publicDir, `.${image.url}`))).not.toThrow()
       }
     }
   })

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ArrowUpRight } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { attractions } from '@/data/attractions'
+import { useLocalized } from '@/i18n/localized'
+import { catalog } from '@/features/catalog/catalog.store'
 
 withDefaults(defineProps<{ limit?: number }>(), { limit: 9 })
 const { t } = useI18n()
+const { pick } = useLocalized()
 
 const handleImageError = (event: Event) => {
   const target = event.target as HTMLImageElement
@@ -19,8 +21,8 @@ const handleImageError = (event: Event) => {
   <div class="grid grid-cols-3 gap-3 sm:gap-5">
     <component
       :is="attraction.mapsUrl ? 'a' : 'div'"
-      v-for="attraction in attractions.slice(0, limit)"
-      :key="attraction.key"
+      v-for="attraction in catalog.attractions.data.slice(0, limit)"
+      :key="attraction.slug"
       v-bind="
         attraction.mapsUrl
           ? { href: attraction.mapsUrl, target: '_blank', rel: 'noopener noreferrer' }
@@ -28,12 +30,14 @@ const handleImageError = (event: Event) => {
       "
       class="group relative overflow-hidden rounded-2xl border border-border/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       :aria-label="
-        attraction.mapsUrl ? t('attractions.openInMaps', { name: t(`attractions.items.${attraction.key}`) }) : t(`attractions.items.${attraction.key}`)
+        attraction.mapsUrl
+          ? t('attractions.openInMaps', { name: pick(attraction.nameEn, attraction.nameAr) })
+          : pick(attraction.nameEn, attraction.nameAr)
       "
     >
       <img
         :src="attraction.image"
-        :alt="t(`attractions.items.${attraction.key}`)"
+        :alt="pick(attraction.nameEn, attraction.nameAr)"
         class="aspect-[4/5] w-full object-cover transition duration-700 ease-premium group-hover:scale-105"
         loading="lazy"
         @error="handleImageError"
@@ -44,7 +48,7 @@ const handleImageError = (event: Event) => {
       />
       <div class="absolute bottom-0 left-0 right-0 flex items-end justify-between gap-2 p-3 sm:p-4">
         <span class="font-display text-[10px] font-semibold leading-tight text-white sm:text-xs lg:text-sm">{{
-          t(`attractions.items.${attraction.key}`)
+          pick(attraction.nameEn, attraction.nameAr)
         }}</span>
         <ArrowUpRight
           v-if="attraction.mapsUrl"

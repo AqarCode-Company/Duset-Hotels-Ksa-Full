@@ -5,10 +5,14 @@ import { useI18n } from 'vue-i18n'
 import SectionHeading from '@/components/common/SectionHeading.vue'
 import AppPageHeader from '@/components/common/AppPageHeader.vue'
 import FacilitiesSection from '@/components/sections/FacilitiesSection.vue'
-import { coreFeatures } from '@/data/amenities'
+import { useLocalized } from '@/i18n/localized'
+import { catalog } from '@/features/catalog/catalog.store'
 import { SITE } from '@/constants/site'
 
 const { t, tm } = useI18n()
+const { pick } = useLocalized()
+
+const coreFeatures = computed(() => catalog.amenities.data.filter((amenity) => amenity.isCore))
 const heroStats = computed(() => tm('about.stats') as unknown as { value: string; label: string }[])
 </script>
 
@@ -93,11 +97,16 @@ const heroStats = computed(() => tm('about.stats') as unknown as { value: string
       <div class="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div
           v-for="feature in coreFeatures"
-          :key="feature.key"
+          :key="feature.slug"
           class="flex flex-col items-center gap-3 rounded-2xl border border-border/70 bg-card p-6 text-center transition duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-card"
         >
-          <img :src="feature.icon" :alt="t(`amenities.items.${feature.key}`)" class="h-14 w-14 object-contain dark:invert" loading="lazy" />
-          <p class="text-xs font-bold text-foreground/85">{{ t(`amenities.items.${feature.key}`) }}</p>
+          <img
+            :src="feature.icon"
+            :alt="pick(feature.nameEn, feature.nameAr)"
+            class="h-14 w-14 object-contain dark:invert"
+            loading="lazy"
+          />
+          <p class="text-xs font-bold text-foreground/85">{{ pick(feature.nameEn, feature.nameAr) }}</p>
         </div>
       </div>
     </section>

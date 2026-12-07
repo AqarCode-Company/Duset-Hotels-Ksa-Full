@@ -10,7 +10,8 @@ import {
   Sparkles,
 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { rooms } from '@/features/rooms/data/rooms'
+import { useRoomLookup } from '@/features/catalog/useRoomLookup'
+import { useLocalized } from '@/i18n/localized'
 import { useBookingStore } from '@/features/booking/booking.store'
 import { downloadBookingIcs } from '@/features/booking/ics'
 import { formatMoney } from '@/features/booking/data/pricing'
@@ -18,7 +19,7 @@ import { useToast } from '@/composables/useToast'
 import { useAuth } from '@/features/auth/useAuth'
 
 const route = useRoute()
-const { t, tm, locale } = useI18n()
+const { t, locale } = useI18n()
 const { getBooking } = useBookingStore()
 const { isAuthenticated } = useAuth()
 const toast = useToast()
@@ -27,12 +28,17 @@ const booking = computed(() => getBooking(String(route.params.ref ?? '')))
 const localeCode = computed(() => (locale.value === 'ar' ? 'ar-SA' : 'en-SA'))
 const money = (amount: number) => formatMoney(amount, localeCode.value)
 
+const { pick } = useLocalized()
+const { roomById, roomName: roomLabel, roomImage: roomImageOf } = useRoomLookup()
+
 const roomContent = computed(() => {
   const current = booking.value
   if (!current) return null
-  return tm(`rooms.list.${current.roomId}`) as unknown as { name: string; tagline: string }
+  const room = roomById(current.roomId)
+  if (!room) return null
+  return { name: roomLabel(current.roomId), tagline: pick(room.taglineEn, room.taglineAr) }
 })
-const roomImage = computed(() => rooms.find((room) => room.id === booking.value?.roomId)?.image)
+const roomImage = computed(() => (booking.value ? roomImageOf(booking.value.roomId) : ''))
 
 const guestsSummary = computed(() => {
   const current = booking.value

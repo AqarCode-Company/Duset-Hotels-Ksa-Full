@@ -16,7 +16,8 @@ import {
   Users,
 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { rooms } from '@/features/rooms/data/rooms'
+import { catalog, loadRooms } from '@/features/catalog/catalog.store'
+import { useRoomLookup } from '@/features/catalog/useRoomLookup'
 import { isoDate } from '@/features/booking/dates'
 import { priceBreakdown, formatMoney, promoDiscountRate, PROMO_CODES } from '@/features/booking/data/pricing'
 import { useBookingStore } from '@/features/booking/booking.store'
@@ -29,7 +30,10 @@ import AppPageHeader from '@/components/common/AppPageHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
-const { t, tm, locale } = useI18n()
+const { t, locale } = useI18n()
+const { roomName } = useRoomLookup()
+
+const rooms = computed(() => catalog.rooms.data)
 const { createBooking } = useBookingStore()
 const { user, isAuthenticated } = useAuth()
 const toast = useToast()
@@ -49,10 +53,17 @@ dayAfter.setDate(dayAfter.getDate() + 2)
 
 const initialRoom = () => {
   const q = String(route.query.room ?? '')
-  return rooms.some((room) => room.id === q) ? q : rooms[0]?.id ?? ''
+  return rooms.value.some((room) => room.id === q) ? q : rooms.value[0]?.id ?? ''
 }
 
 const selectedRoomId = ref(initialRoom())
+
+// The catalog arrives after the page mounts: keep the selection valid.
+watch(rooms, (list) => {
+  if (!list.some((room) => room.id === selectedRoomId.value)) {
+    selectedRoomId.value = initialRoom()
+  }
+})
 const checkIn = ref(String(route.query.checkIn ?? isoDate(tomorrow)))
 const checkOut = ref(String(route.query.checkOut ?? isoDate(dayAfter)))
 const adults = ref(Math.min(4, Math.max(1, Number(route.query.adults) || 2)))
@@ -80,9 +91,6 @@ watch(isAuthenticated, (loggedIn) => {
 })
 
 // ---------- derived ----------
-const roomName = (id: string) =>
-  (tm(`rooms.list.${id}`) as unknown as { name: string } | undefined)?.name ?? id
-
 const breakdown = computed(() =>
   priceBreakdown(selectedRoomId.value, checkIn.value, checkOut.value, promoApplied.value ?? ''),
 )
@@ -231,7 +239,29 @@ const termsAccepted = ref(false)
           <div v-if="step === 1" key="step-1">
             <h2 class="font-display text-xl font-semibold tracking-[-0.03em]">{{ t('booking.room.selectRoom') }}</h2>
 
-            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <p
+              v-if="catalog.rooms.status === 'idle' || catalog.rooms.status === 'loading'"
+              class="mt-4 rounded-xl border border-dashed border-border bg-secondary/30 px-4 py-3 text-sm text-muted-foreground"
+            >
+              {{ t('common.catalog.loading') }}
+            </p>
+            <div
+              v-else-if="catalog.rooms.status === 'error'"
+              class="mt-4 rounded-xl border border-dashed border-border bg-secondary/30 px-4 py-3 text-sm text-muted-foreground"
+            >
+              {{ t('common.catalog.errorTitle') }}
+              <button type="button" class="ml-2 font-bold text-accent underline" @click="loadRooms(true)">
+                {{ t('common.catalog.retry') }}
+              </button>
+              <p class="mt-1 text-xs text-muted-foreground/70">{{ catalog.rooms.error }}</p>
+            </div>
+            <p
+              v-else-if="!rooms.length"
+              class="mt-4 rounded-xl border border-dashed border-border bg-secondary/30 px-4 py-3 text-sm text-muted-foreground"
+            >
+              {{ t('common.catalog.empty') }}
+            </p>
+            <div v-else class="mt-4 grid gap-4 sm:grid-cols-2">
               <button
                 v-for="room in rooms"
                 :key="room.id"

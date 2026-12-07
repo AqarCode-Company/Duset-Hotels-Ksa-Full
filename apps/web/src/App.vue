@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onErrorCaptured, ref, watch } from 'vue'
+import { computed, onErrorCaptured, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import DashboardLayout from '@/layouts/DashboardLayout.vue'
 import ToastHost from '@/components/common/ToastHost.vue'
 import { useI18n } from 'vue-i18n'
+import { ensureCatalogLoaded } from '@/features/catalog/catalog.store'
 
 const hasError = ref(false)
 const reloadPage = () => window.location.reload()
@@ -12,6 +13,12 @@ const { t, locale } = useI18n()
 const route = useRoute()
 
 const isDashboard = computed(() => route.meta.layout === 'dashboard')
+
+// Rooms, amenities, attractions and the gallery come from the API; one fetch
+// per session serves every page, and each page shows its own loading/error state.
+onMounted(() => {
+  void ensureCatalogLoaded()
+})
 
 // Keep the tab title/description in sync when the language is toggled without a navigation.
 watch(locale, () => {
