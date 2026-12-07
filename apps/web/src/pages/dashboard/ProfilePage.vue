@@ -48,6 +48,8 @@ const toggleLanguage = () => {
 
 const resetData = () => {
   resetLocalData()
+  // The toggles read from the ref, so they have to pick the defaults back up.
+  prefs.value = readPrefs()
   resetOpen.value = false
   toast.success(t('dashboard.profile.resetToast'))
 }

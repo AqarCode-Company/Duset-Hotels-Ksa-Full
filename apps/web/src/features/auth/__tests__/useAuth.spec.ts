@@ -72,6 +72,49 @@ describe('useAuth', () => {
     expect(window.localStorage.getItem('duset-auth')).toBeNull()
   })
 
+  it('does not resurrect a session signed out while the refresh was in flight', async () => {
+    window.localStorage.setItem(
+      'duset-auth',
+      JSON.stringify({ user: account, token: 'jwt-1', signedInAt: 1 }),
+    )
+    let release: (response: Response) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => {
+        release = resolve
+      })),
+    )
+    const { useAuth } = await import('../useAuth')
+
+    const auth = useAuth()
+    const pending = auth.refreshSession()
+    auth.signOut()
+    release(jsonResponse({ user: { ...account, name: 'Noura A.' } }))
+    await pending
+
+    expect(auth.isAuthenticated.value).toBe(false)
+    expect(window.localStorage.getItem('duset-auth')).toBeNull()
+  })
+
+  it('tells the account caches when the session ends', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ user: account, token: 'jwt-1', signedInAt: 123 }, 200),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const { useAuth, onSessionEnd } = await import('../useAuth')
+
+    let ended = 0
+    const off = onSessionEnd(() => {
+      ended += 1
+    })
+    const auth = useAuth()
+    await auth.signIn('noura@example.com', 'secret123')
+    auth.signOut()
+    off()
+
+    expect(ended).toBe(1)
+  })
+
   it('validates locally before it calls the API', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

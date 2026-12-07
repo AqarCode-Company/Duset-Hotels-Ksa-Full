@@ -101,6 +101,9 @@
   "detail": {
     "title": "Booking details",
     "refCopied": "Reference copied",
+    "loading": "Loading this booking…",
+    "loadFailed": "We could not load this booking.",
+    "notFound": "That booking is not in your account.",
     "guestInfo": "Guest information",
     "priceBreakdown": "Price breakdown",
     "yourRoom": "Your room",

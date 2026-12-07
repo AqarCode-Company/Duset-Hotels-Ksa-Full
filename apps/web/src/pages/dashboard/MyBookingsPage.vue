@@ -130,7 +130,7 @@ const confirmCancel = async () => {
     </div>
 
     <!-- List -->
-    <div v-if="filtered.length" class="mt-5 grid gap-4">
+    <div v-else-if="filtered.length" class="mt-5 grid gap-4">
       <article
         v-for="booking in filtered"
         :key="booking.id"
@@ -193,8 +193,8 @@ const confirmCancel = async () => {
       </article>
     </div>
 
-    <!-- Empty state -->
-    <AppEmptyState v-else class="mt-10" :icon="Inbox" :title="t(`dashboard.bookings.empty.${activeTab}`)">
+    <!-- Empty state, only once the list has actually loaded -->
+    <AppEmptyState v-else-if="status === 'ready'" class="mt-10" :icon="Inbox" :title="t(`dashboard.bookings.empty.${activeTab}`)">
       <RouterLink to="/booking" class="mt-2 inline-flex h-12 items-center gap-2 rounded-2xl bg-accent px-6 text-xs font-bold uppercase tracking-[0.12em] text-accent-foreground transition hover:-translate-y-0.5">
         {{ t('dashboard.bookings.empty.cta') }} <ArrowRight :size="14" class="icon-flip" />
       </RouterLink>

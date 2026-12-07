@@ -65,11 +65,38 @@ const failureFrom = (error: unknown): AuthFailure => {
   return 'unknown'
 }
 
+/**
+ * Notified whenever a session ends or is replaced by another account, so caches
+ * that belong to one account can drop their data.
+ */
+const sessionEndHandlers = new Set<() => void>()
+
+export const onSessionEnd = (handler: () => void) => {
+  sessionEndHandlers.add(handler)
+  return () => {
+    sessionEndHandlers.delete(handler)
+  }
+}
+
+const notifySessionEnd = () => {
+  for (const handler of sessionEndHandlers) handler()
+}
+
 export const useAuth = () => {
   const user = computed(() => state.value?.user ?? null)
   const token = computed(() => state.value?.token ?? null)
   const isAuthenticated = computed(() => state.value !== null)
   const initials = computed(() => (user.value ? initialsFrom(user.value.name) : ''))
+
+  /** Keeps the stored session and tells the caches when the account changes. */
+  const applySession = (next: AuthState) => {
+    const previous = state.value
+    state.value = next
+    persist()
+    if (previous && previous.user.email.toLowerCase() !== next.user.email.toLowerCase()) {
+      notifySessionEnd()
+    }
+  }
 
   const signIn = async (email: string, password: string): Promise<AuthResult> => {
     const normalized = email.trim().toLowerCase()
@@ -77,8 +104,7 @@ export const useAuth = () => {
     if (password.length < MIN_PASSWORD) return { ok: false, reason: 'weak-password' }
     try {
       const response = await authApi.login({ email: normalized, password })
-      state.value = { user: response.user, token: response.token, signedInAt: response.signedInAt }
-      persist()
+      applySession({ user: response.user, token: response.token, signedInAt: response.signedInAt })
       return { ok: true }
     } catch (error) {
       return { ok: false, reason: failureFrom(error) }
@@ -103,8 +129,7 @@ export const useAuth = () => {
         password,
         ...(phone.trim() ? { phone: phone.trim() } : {}),
       })
-      state.value = { user: response.user, token: response.token, signedInAt: Date.now() }
-      persist()
+      applySession({ user: response.user, token: response.token, signedInAt: Date.now() })
       return { ok: true }
     } catch (error) {
       return { ok: false, reason: failureFrom(error) }
@@ -112,8 +137,10 @@ export const useAuth = () => {
   }
 
   const signOut = () => {
+    const hadSession = state.value !== null
     state.value = null
     persist()
+    if (hadSession) notifySessionEnd()
   }
 
   /** Confirms the stored token still works and refreshes the account fields. */
@@ -122,9 +149,13 @@ export const useAuth = () => {
     if (!current) return
     try {
       const fresh = await authApi.fetchMe(current.token)
+      // A sign-out, or a sign-in as another account, during the request wins:
+      // writing `current` back would put a session the guest already ended back.
+      if (state.value?.token !== current.token) return
       state.value = { ...current, user: fresh }
       persist()
     } catch (error) {
+      if (state.value?.token !== current.token) return
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) signOut()
     }
   }

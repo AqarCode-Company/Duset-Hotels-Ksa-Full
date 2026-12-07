@@ -91,7 +91,8 @@ const router = createRouter({
       path: `${ROUTES.booking}/confirmation/:ref`,
       name: 'booking-confirmation',
       component: () => import('@/pages/booking/BookingConfirmationPage.vue'),
-      meta: { metaKey: 'confirmation' },
+      // The page shows one guest's reservation, so it needs that guest's session.
+      meta: { metaKey: 'confirmation', requiresAuth: true },
     },
     {
       path: '/dashboard',

@@ -32,13 +32,27 @@ const toast = useToast()
 const reference = computed(() => String(route.params.ref ?? ''))
 const booking = computed(() => getBooking(reference.value))
 
-onMounted(async () => {
+type DetailState = 'loading' | 'ready' | 'missing' | 'failed'
+const state = ref<DetailState>('loading')
+const failure = ref('')
+
+const fetchBooking = async () => {
+  state.value = 'loading'
+  failure.value = ''
   try {
-    await loadBooking(reference.value)
-  } catch {
-    /* the template shows its not-found state */
+    const found = await loadBooking(reference.value)
+    state.value = found ? 'ready' : 'missing'
+  } catch (cause) {
+    // A network or server failure is not the same as "no such booking".
+    failure.value = cause instanceof ApiError ? cause.message : ''
+    state.value = 'failed'
   }
-})
+}
+
+onMounted(fetchBooking)
+const retry = () => {
+  void fetchBooking()
+}
 const localeCode = computed(() => (locale.value === 'ar' ? 'ar-SA' : 'en-SA'))
 const money = (amount: number) => formatMoney(amount, localeCode.value)
 
@@ -89,7 +103,28 @@ const formatDate = (iso: string) =>
 </script>
 
 <template>
-  <div v-if="booking">
+  <div v-if="state === 'loading'" class="rounded-2xl border border-border/80 bg-card p-10 text-center">
+    <p class="text-sm text-muted-foreground">{{ t('dashboard.detail.loading') }}</p>
+  </div>
+  <div
+    v-else-if="state === 'failed'"
+    class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-8 text-center"
+    role="alert"
+  >
+    <p class="text-sm font-semibold text-rose-500">{{ failure || t('dashboard.detail.loadFailed') }}</p>
+    <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
+      <button
+        class="rounded-xl border border-rose-500/40 px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] text-rose-500"
+        @click="retry"
+      >
+        {{ t('dashboard.bookings.retry') }}
+      </button>
+      <RouterLink to="/dashboard/bookings" class="link-underline text-xs font-bold">
+        {{ t('dashboard.sidebar.myBookings') }}
+      </RouterLink>
+    </div>
+  </div>
+  <div v-else-if="booking">
     <!-- Header -->
     <div class="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
       <div>
@@ -240,7 +275,7 @@ const formatDate = (iso: string) =>
     />
   </div>
   <div v-else class="rounded-2xl border border-dashed border-border bg-secondary/25 p-16 text-center">
-    <p class="text-sm text-muted-foreground">404</p>
+    <p class="text-sm text-muted-foreground">{{ t('dashboard.detail.notFound') }}</p>
     <RouterLink to="/dashboard/bookings" class="link-underline mt-3 inline-flex text-xs font-bold">{{ t('common.actions.back') }}</RouterLink>
   </div>
 </template>
