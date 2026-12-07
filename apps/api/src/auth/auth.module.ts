@@ -9,8 +9,8 @@ import { JwtAuthGuard } from './jwt-auth.guard.js'
 import { PasswordService } from './password.service.js'
 
 /**
- * Accounts and sessions. `JwtModule` is exported so any module that guards a
- * route can verify a token with the same secret.
+ * Accounts and sessions. `JwtModule` and the guard are exported so any module
+ * that guards a route verifies the same cookie with the same secret.
  */
 @Module({
   imports: [
@@ -38,6 +38,7 @@ import { PasswordService } from './password.service.js'
       useFactory: readAuthConfig,
     },
   ],
-  exports: [AuthService, JwtAuthGuard, JwtModule],
+  // AUTH_CONFIG is exported so a guarded module (bookings) can build the guard.
+  exports: [AuthService, JwtAuthGuard, JwtModule, AUTH_CONFIG],
 })
 export class AuthModule {}
