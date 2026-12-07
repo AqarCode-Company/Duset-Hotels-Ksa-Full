@@ -113,7 +113,8 @@ type Status = 'loading' | 'ready' | 'error';
               }
             </ul>
             <p class="mt-4 rounded-xl bg-[var(--surface-muted)] px-3 py-2.5 text-[11px] leading-5 text-[var(--ink-muted)]">
-              The shell opens without a login while there is no auth API. No request is mocked.
+              Every page here needs a staff sign-in, and the session is an httpOnly cookie the API sets. Nothing on these
+              pages is mocked: the counts and lists above are the live catalog.
             </p>
           </article>
         </section>

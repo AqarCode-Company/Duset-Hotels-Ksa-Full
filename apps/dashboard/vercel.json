@@ -1,13 +1,67 @@
 {
   "outputDirectory": "dist/dashboard/browser",
+  "trailingSlash": false,
   "rewrites": [
     {
       "source": "/api/:path*",
       "destination": "https://duset-hotels-api.vercel.app/api/:path*"
     },
     {
+      "source": "/chunk-:rest",
+      "destination": "https://duset-hotels-api.vercel.app/api/__missing-asset"
+    },
+    {
+      "source": "/main-:rest",
+      "destination": "https://duset-hotels-api.vercel.app/api/__missing-asset"
+    },
+    {
+      "source": "/polyfills-:rest",
+      "destination": "https://duset-hotels-api.vercel.app/api/__missing-asset"
+    },
+    {
+      "source": "/styles-:rest",
+      "destination": "https://duset-hotels-api.vercel.app/api/__missing-asset"
+    },
+    {
+      "source": "/media/:rest*",
+      "destination": "https://duset-hotels-api.vercel.app/api/__missing-asset"
+    },
+    {
+      "source": "/logos/:rest*",
+      "destination": "https://duset-hotels-api.vercel.app/api/__missing-asset"
+    },
+    {
       "source": "/:path*",
       "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/index.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/((?:chunk|main|polyfills|styles)-[A-Z0-9]+\\.(?:js|css))",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/media/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     }
   ]
 }

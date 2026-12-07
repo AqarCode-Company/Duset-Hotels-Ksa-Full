@@ -53,3 +53,23 @@ the same variables, so a token change moves both.
 
 The repo requires Node 22.22.3 or newer (`engines` in the root `package.json`,
 `.nvmrc` and `.node-version` here).
+## Deployment routing and caching
+
+`vercel.json` serves the app from `dist/dashboard/browser`:
+
+- `/api/:path*` is rewritten to the deployed API, so the browser calls it
+  same-origin and the session cookie is first-party.
+- A request for a build file that is not there (`/chunk-NOPE.js`) is rewritten
+  to the API's 404. Files that do exist are served from the filesystem before
+  any rewrite runs, so only the misses reach this rule. It names each prefix the
+  build emits (`chunk-`, `main-`, `polyfills-`, `styles-`, `media/`, `logos/`),
+  so a new kind of asset needs a line here. Without the rule the fallback
+  answers index.html with a 200, and a browser refuses to run HTML as a module
+  ("Expected a JavaScript-or-Wasm module script but the server responded with a
+  MIME type of `text/html`"). That is the error a chunk left over from an older
+  build produced, so a stale chunk has to fail loudly.
+- Everything else falls back to `/index.html`, so a deep link or a refresh loads
+  the app.
+- `index.html` revalidates on every load. The content-hashed bundles (`chunk-*`,
+  `main-*`, `polyfills-*`, `styles-*`) and everything under `media/` are cached
+  for a year as immutable.
