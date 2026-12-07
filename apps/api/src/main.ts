@@ -2,8 +2,10 @@ import 'reflect-metadata'
 import { ValidationPipe } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { NestFactory } from '@nestjs/core'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { AppModule } from './app.module.js'
+import { parseAllowedOrigins } from './auth/cors-origins.js'
 
 /**
  * helmet 8 types its entry with a named default (`helmet as default`); the 7.x
@@ -24,32 +26,50 @@ async function loadHelmet(): Promise<HelmetFactory> {
 }
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule)
+  const app = await NestFactory.create<NestExpressApplication>(AppModule)
   const config = app.get(ConfigService)
+
+  // The API runs behind a proxy (Vercel, or any reverse proxy). Without this
+  // every visitor arrives with the proxy's address, so the password attempt
+  // limit would be shared by everybody and one attacker's wrong guesses could
+  // lock a real person out of their own account. One hop is what the documented
+  // deployment has.
+  //
+  // It is a setting because it is only safe when the proxy is really there: a
+  // server reached directly would take the client's word for its own address.
+  // Set TRUST_PROXY=0 for a deployment with no proxy in front.
+  const trustProxySetting = (config.get<string>('TRUST_PROXY') ?? '').trim() || '1'
+  const trustProxy = Number(trustProxySetting)
+  if (!Number.isInteger(trustProxy) || trustProxy < 0) {
+    throw new Error('TRUST_PROXY must be 0 (no proxy) or a whole number of proxy hops.')
+  }
+  app.set('trust proxy', trustProxy)
+  console.log(
+    trustProxy === 0
+      ? 'trust proxy off: the client address is the connection address.'
+      : `trust proxy: ${trustProxy} hop(s) in front of the API.`,
+  )
 
   // An empty or blank PORT would otherwise parse to 0 and bind a random port.
   const port = Number((config.get<string>('PORT') ?? '').trim() || 3000)
 
-  // CORS_ORIGIN is a comma-separated allowlist of origins. With credentials
-  // enabled, a wildcard would let any site call the API with a visitor's
-  // cookies, so an unset (or wildcard-only) value means no CORS at all:
-  // the API then answers same-origin requests only.
-  const configuredOrigins = (config.get<string>('CORS_ORIGIN') ?? '')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0)
-  // A trailing slash never matches the browser's Origin header, so drop it.
-  const allowedOrigins = configuredOrigins
-    .filter((origin) => origin !== '*')
-    .map((origin) => origin.replace(/\/+$/, ''))
+  // CORS_ORIGIN is a comma-separated allowlist of origins. The session is a
+  // cookie, so a wildcard would let any site call the API with a visitor's
+  // credentials; it is ignored. An unset value means no CORS at all: the API
+  // then answers same-origin requests only.
+  const { origins: allowedOrigins, hadWildcard } = parseAllowedOrigins(config.get<string>('CORS_ORIGIN'))
 
-  if (allowedOrigins.length !== configuredOrigins.length) {
+  if (hadWildcard) {
     console.warn('CORS_ORIGIN contains "*", which cannot be combined with credentials; ignoring it.')
   }
 
   app.use((await loadHelmet())())
   if (allowedOrigins.length > 0) {
-    app.enableCors({ origin: allowedOrigins, credentials: true })
+    app.enableCors({
+      origin: allowedOrigins,
+      credentials: true,
+      allowedHeaders: ['Content-Type', 'Accept', 'X-CSRF-Token'],
+    })
     console.log(`CORS enabled with credentials for: ${allowedOrigins.join(', ')}`)
   } else {
     app.enableCors({ origin: false })

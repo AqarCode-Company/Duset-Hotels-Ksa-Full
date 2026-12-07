@@ -11,6 +11,10 @@ export type {
 } from './domain/catalog.js'
 
 export type {
+  ChangeEmailRequest,
+  ChangeEmailResponse,
+  ChangePasswordRequest,
+  ChangePasswordResponse,
   GetMeResponse,
   LoginRequest,
   LoginResponse,

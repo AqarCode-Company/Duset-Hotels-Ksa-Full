@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from '@nestjs/common'
-import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger'
+import { ApiCookieAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger'
 import type {
   CancelBookingResponse,
   CreateBookingResponse,
@@ -13,7 +13,7 @@ import { CreateBookingDto } from './bookings.dto.js'
 import { BookingsService } from './bookings.service.js'
 
 @ApiTags('bookings')
-@ApiBearerAuth()
+@ApiCookieAuth('duset_session')
 @UseGuards(JwtAuthGuard)
 @Controller('bookings')
 export class BookingsController {

@@ -12,8 +12,11 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   user: AuthUser
-  /** Bearer token. The website keeps the session in localStorage today. */
-  token: string
+  /**
+   * Send this back in the `X-CSRF-Token` header on every state-changing request.
+   * The session itself is an httpOnly cookie the browser apps cannot read.
+   */
+  csrfToken: string
   /** Epoch milliseconds. */
   signedInAt: number
 }
@@ -27,9 +30,31 @@ export interface RegisterRequest {
 
 export interface RegisterResponse {
   user: AuthUser
-  token: string
+  csrfToken: string
 }
 
 export interface GetMeResponse {
+  user: AuthUser
+  /** A fresh CSRF token for the current session (for example after a page reload). */
+  csrfToken: string
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string
+  newPassword: string
+}
+
+/** Changing the password ends every older session and starts a new one. */
+export interface ChangePasswordResponse {
+  user: AuthUser
+  csrfToken: string
+}
+
+export interface ChangeEmailRequest {
+  currentPassword: string
+  newEmail: string
+}
+
+export interface ChangeEmailResponse {
   user: AuthUser
 }

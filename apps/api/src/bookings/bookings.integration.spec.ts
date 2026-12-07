@@ -31,7 +31,12 @@ describe.skipIf(!hasDatabase)('auth and bookings against the database', () => {
   const prisma = new PrismaService()
   const passwords = new PasswordService()
   const jwt = new JwtService({ secret: 'integration-secret-that-is-long-enough', signOptions: { expiresIn: '1h' } })
-  const config: AuthConfig = { jwtSecret: 'integration-secret-that-is-long-enough', tokenTtl: '1h', staffEmails: [staffEmail] }
+  const config: AuthConfig = {
+    jwtSecret: 'integration-secret-that-is-long-enough',
+    tokenTtl: '1h',
+    cookie: { name: 'duset_session', secure: false, sameSite: 'lax', domain: null },
+    allowedOrigins: [],
+  }
   const auth = new AuthService(prisma, passwords, jwt, config)
   const bookings = new BookingsService(prisma)
 
@@ -44,6 +49,8 @@ describe.skipIf(!hasDatabase)('auth and bookings against the database', () => {
 
     const registeredGuest = await auth.register({ name: 'Integration Guest', email: guestEmail, password })
     const registeredStaff = await auth.register({ name: 'Integration Staff', email: staffEmail, password })
+    // Registration only makes guests; staff accounts are made out of band.
+    await prisma.user.update({ where: { email: staffEmail }, data: { role: 'STAFF' } })
 
     const guestRow = await prisma.user.findUniqueOrThrow({ where: { email: guestEmail } })
     const staffRow = await prisma.user.findUniqueOrThrow({ where: { email: staffEmail } })
@@ -51,7 +58,8 @@ describe.skipIf(!hasDatabase)('auth and bookings against the database', () => {
     staff = await auth.findAuthenticatedUser(staffRow.id)
 
     expect(registeredGuest.user.role).toBe('guest')
-    expect(registeredStaff.user.role).toBe('staff')
+    expect(registeredStaff.user.role).toBe('guest')
+    expect(staff.role).toBe('staff')
   })
 
   afterAll(async () => {

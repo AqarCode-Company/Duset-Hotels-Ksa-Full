@@ -14,7 +14,7 @@ Inside `apps/api`: `npm run start:dev` (watch), `npm run start` (nest start),
 
 - Prefix: every route is under `/api` (`GET /api/health` → `{ status, uptime }`).
 - Docs: Swagger UI at `/docs`.
-- Config: copy `apps/api/.env.example` to `apps/api/.env` — that single file holds `DATABASE_URL`, `PORT`, `CORS_ORIGIN`, `ENABLE_SWAGGER`, `NODE_ENV`, `JWT_SECRET`, `JWT_TTL` and `STAFF_EMAILS`, and Prisma reads it too.
+- Config: copy `apps/api/.env.example` to `apps/api/.env` — that single file holds `DATABASE_URL`, `PORT`, `CORS_ORIGIN`, `ENABLE_SWAGGER`, `NODE_ENV`, `JWT_SECRET`, `JWT_TTL`, the `COOKIE_*` settings and the one-time `ADMIN_EMAIL` / `ADMIN_PASSWORD`, and Prisma reads it too.
 - Data layer: Prisma + PostgreSQL, isolated in `src/prisma` (`PrismaModule` / `PrismaService`).
   Nothing Prisma-specific is exposed to controllers or `@duset/shared`.
 - The service starts without a database: the Prisma client connects lazily on the
@@ -59,30 +59,72 @@ Prisma is pinned to 6.x on purpose: Prisma 7 requires driver adapters plus a
 
 ## Auth
 
+The session is an **httpOnly cookie** (`duset_session`) the API sets on sign-in.
+Scripts on the page cannot read it, and no token is returned in a response body.
+
 | Route | Returns |
 | --- | --- |
-| `POST /api/auth/register` | `201 { user: AuthUser, token }` |
-| `POST /api/auth/login` | `200 { user: AuthUser, token, signedInAt }` |
-| `GET /api/auth/me` | `{ user: AuthUser }`; needs `Authorization: Bearer <token>` |
+| `POST /api/auth/register` | `201 { user, csrfToken }` and sets the cookie. Always creates a guest |
+| `POST /api/auth/login` | `200 { user, csrfToken, signedInAt }` and sets the cookie |
+| `POST /api/auth/logout` | `204` and clears the cookie (no session or CSRF token needed) |
+| `GET /api/auth/me` | `{ user, csrfToken }` for the cookie's session |
+| `POST /api/auth/change-password` | `{ currentPassword, newPassword }` → `200 { user, csrfToken }`; every older session ends |
+| `POST /api/auth/change-email` | `{ currentPassword, newEmail }` → `200 { user }`; `409` if the email is taken |
 
+- **CSRF.** A cookie rides along on requests another site triggers, so every
+  state-changing request (anything but GET/HEAD/OPTIONS) must send the session's
+  token in `X-CSRF-Token`. The token is an HMAC of the session token; the apps
+  get it from sign-in or `/auth/me` and keep it in memory. The `Origin` is
+  checked on every route that takes a password or sets or clears the cookie: it
+  must be on `CORS_ORIGIN`, or - when no allowlist is set - on the host the
+  request was addressed to, so a form on another site cannot plant or clear a
+  session. There is no `Authorization: Bearer` support: nothing needs it, and a
+  header token is the thing this change removes from `localStorage`.
+- **Attempt limit.** Login, registration, change-password and change-email count
+  attempts per address and email (ten per quarter hour) and answer `429` past
+  that, so a password cannot be guessed and scrypt cannot be used to burn the
+  server. A second count caps every password attempt from one address at thirty
+  per quarter hour, so changing the email in the body does not buy a fresh
+  budget. A successful sign-in clears the per-account count. `TRUST_PROXY`
+  (default `1`) says how many proxies sit in front of the API, so behind Vercel
+  the address is the visitor's and not the proxy's; set it to `0` when the API
+  is reached directly.
+- **CORS.** `CORS_ORIGIN` is the allowlist of origins allowed to call with
+  credentials (`*` is ignored). Leave it empty and put the apps behind a
+  same-origin rewrite (`/api` on the app's own host) and no CORS is needed.
 - Passwords are hashed with scrypt from `node:crypto` (`scrypt$N$r$p$salt$hash`),
   so there is no native module to build. `login` compares against a dummy hash
   when the email is unknown, so a wrong email and a wrong password cost the same.
-- Tokens are HS256 JWTs carrying the user id. The guard re-reads the user from
-  the database on every request, so a deleted account stops working immediately.
-- Roles: `guest` by default. `STAFF` is granted to an address listed in
-  `STAFF_EMAILS` (comma separated, empty by default) at registration time.
+- Tokens are HS256 JWTs carrying the user id and a fingerprint of the password
+  hash. The guard re-reads the user on every request, so a deleted account or a
+  changed password stops working immediately.
+- Roles: public registration only ever creates `guest` accounts. The first staff
+  account comes from `npm run admin:create` (below); there is no email allowlist.
 - Config in `apps/api/.env`:
   - `JWT_SECRET` — required, at least 32 characters. The service refuses to boot
     without it: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
-  - `JWT_TTL` — token lifetime, default `7d`.
-  - `STAFF_EMAILS` — allowlist for the `staff` role.
+  - `JWT_TTL` — session lifetime, default `7d`.
+  - `COOKIE_SECURE` — default on in production. `COOKIE_SAMESITE` — `lax`
+    (default), `strict` or `none` (needs Secure). `COOKIE_DOMAIN` — optional,
+    for sharing the cookie across subdomains.
+
+### First staff account
+
+```
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='at least 12 characters' npm run admin:create -w @duset/api
+```
+
+Creates one `STAFF` account from those two variables (`ADMIN_NAME` is optional).
+It is idempotent: if the staff account exists nothing changes and the password is
+not touched. It refuses to turn an existing guest into staff, has no default
+password, and never prints the password. After the first sign-in, change the
+email or password from the dashboard's **Account** page.
 
 ## Bookings
 
 | Route | Returns |
 | --- | --- |
-| `POST /api/bookings` | `201 { booking: Booking }`; needs a bearer token |
+| `POST /api/bookings` | `201 { booking: Booking }`; needs the session cookie and CSRF token |
 | `GET /api/bookings?scope=mine` | `{ bookings: Booking[] }` for the signed-in guest |
 | `GET /api/bookings?scope=all` | `{ bookings: Booking[] }` for staff only, otherwise 403 |
 | `GET /api/bookings/:id` | `{ booking: Booking }`; the owner or staff, otherwise 404 |

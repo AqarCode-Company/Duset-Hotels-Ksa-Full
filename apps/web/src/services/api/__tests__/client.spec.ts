@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiBaseUrl, apiGet, apiUrl } from '../client'
+import { ApiError, apiBaseUrl, apiGet, apiRequest, apiUrl, setCsrfToken } from '../client'
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -8,6 +8,7 @@ const jsonResponse = (body: unknown, status = 200) =>
   })
 
 afterEach(() => {
+  setCsrfToken(null)
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
@@ -33,6 +34,7 @@ describe('api client', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/rooms', {
       headers: { Accept: 'application/json' },
       signal: undefined,
+      credentials: 'include',
     })
   })
 
@@ -56,5 +58,45 @@ describe('api client', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).status).toBe(0)
     expect((error as ApiError).message).toBe('Could not reach the API')
+  })
+
+  it('sends the CSRF token on changes but not on reads', async () => {
+    vi.stubEnv('VITE_API_URL', '')
+    const fetchMock = vi.fn().mockImplementation(async () => jsonResponse({ ok: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    setCsrfToken('csrf-1')
+
+    await apiGet('/rooms')
+    await apiRequest('/bookings', { method: 'POST', body: { roomId: 'x' } })
+
+    const read = fetchMock.mock.calls[0]![1] as RequestInit
+    const write = fetchMock.mock.calls[1]![1] as RequestInit
+    expect((read.headers as Record<string, string>)['X-CSRF-Token']).toBeUndefined()
+    expect((write.headers as Record<string, string>)['X-CSRF-Token']).toBe('csrf-1')
+  })
+
+  it('fetches a CSRF token from /auth/me and retries once when a fresh page is refused', async () => {
+    vi.stubEnv('VITE_API_URL', '')
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ message: 'CSRF token missing or invalid' }, 403))
+      .mockResolvedValueOnce(jsonResponse({ user: {}, csrfToken: 'csrf-fresh' }))
+      .mockResolvedValueOnce(jsonResponse({ booking: { id: 'DUS-1' } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(apiRequest('/bookings', { method: 'POST', body: {} })).resolves.toEqual({ booking: { id: 'DUS-1' } })
+
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(['/api/bookings', '/api/auth/me', '/api/bookings'])
+    const retry = fetchMock.mock.calls[2]![1] as RequestInit
+    expect((retry.headers as Record<string, string>)['X-CSRF-Token']).toBe('csrf-fresh')
+  })
+
+  it('does not retry other refusals', async () => {
+    vi.stubEnv('VITE_API_URL', '')
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ message: 'Staff only' }, 403))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(apiRequest('/bookings', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 403 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

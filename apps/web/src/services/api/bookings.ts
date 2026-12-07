@@ -1,5 +1,5 @@
 /**
- * Reservation endpoints. Every call needs the signed-in guest's bearer token;
+ * Reservation endpoints. Every call needs the signed-in guest's session cookie (sent by the browser);
  * the API decides the amounts and the DUS-XXXXXX reference.
  */
 import type {
@@ -11,17 +11,16 @@ import type {
 } from '@duset/shared'
 import { apiRequest } from './client'
 
-export const createBooking = async (input: CreateBookingRequest, token: string): Promise<Booking> =>
-  (await apiRequest<CreateBookingResponse>('/bookings', { method: 'POST', body: input, token })).booking
+export const createBooking = async (input: CreateBookingRequest): Promise<Booking> =>
+  (await apiRequest<CreateBookingResponse>('/bookings', { method: 'POST', body: input })).booking
 
-export const listBookings = async (token: string): Promise<Booking[]> =>
-  (await apiRequest<ListBookingsResponse>('/bookings?scope=mine', { token })).bookings
+export const listBookings = async (): Promise<Booking[]> =>
+  (await apiRequest<ListBookingsResponse>('/bookings?scope=mine', {})).bookings
 
-export const fetchBooking = async (id: string, token: string): Promise<Booking> =>
-  (await apiRequest<{ booking: Booking }>(`/bookings/${encodeURIComponent(id)}`, { token })).booking
+export const fetchBooking = async (id: string): Promise<Booking> =>
+  (await apiRequest<{ booking: Booking }>(`/bookings/${encodeURIComponent(id)}`, {})).booking
 
-export const cancelBooking = async (id: string, token: string): Promise<Booking> =>
+export const cancelBooking = async (id: string): Promise<Booking> =>
   (await apiRequest<CancelBookingResponse>(`/bookings/${encodeURIComponent(id)}/cancel`, {
     method: 'POST',
-    token,
   })).booking

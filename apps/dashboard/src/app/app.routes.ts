@@ -2,8 +2,8 @@ import { Routes } from '@angular/router';
 import { sessionGuard } from './guards/session.guard';
 
 /**
- * Only what the API serves today is routed: the overview, the room catalog and
- * the reservations. Everything but the sign-in page needs a session.
+ * Only what the API serves today is routed: the overview, the room catalog, the
+ * reservations and the signed-in account's own settings. Everything but the sign-in page needs a session.
  *
  * The other feature folders (tenants, work orders, financial analytics,
  * reporting, map, notifications, settings, the mock auth pages) stay in the
@@ -48,6 +48,12 @@ export const routes: Routes = [
     canActivate: [sessionGuard],
     loadComponent: () =>
       import('./features/bookings/booking-detail.component').then((m) => m.BookingDetailComponent),
+  },
+  {
+    path: 'account',
+    title: 'Account — Duset Hotel Suites',
+    canActivate: [sessionGuard],
+    loadComponent: () => import('./features/account/account.component').then((m) => m.AccountComponent),
   },
   { path: '**', redirectTo: '/dashboard' },
 ];
