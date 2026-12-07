@@ -2,7 +2,7 @@
   "name": "@duset/api",
   "version": "0.1.0",
   "private": true,
-  "description": "Duset Hotel Suites API — NestJS service (health, docs, Prisma data layer).",
+  "description": "Duset Hotel Suites API \u2014 NestJS service (health, docs, Prisma data layer).",
   "type": "module",
   "engines": {
     "node": ">=22.22.3"
@@ -18,10 +18,12 @@
     "type-check": "prisma generate && tsc -p tsconfig.json --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "node prisma/seed.ts",
     "prisma:studio": "prisma studio",
     "dev": "prisma generate && nest start --watch"
   },
   "dependencies": {
+    "@duset/shared": "*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
@@ -33,6 +35,9 @@
     "helmet": "^8.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
+  },
+  "prisma": {
+    "seed": "node prisma/seed.ts"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.15",

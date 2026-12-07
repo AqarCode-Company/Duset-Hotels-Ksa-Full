@@ -2,7 +2,9 @@
 // The data layer is isolated behind PrismaService/PrismaModule so it can be
 // swapped (for example to MongoDB) without touching controllers or @duset/shared.
 //
-// No models yet: the first API feature adds them together with a migration.
+// Catalog content (rooms, amenities, attractions, gallery) is seeded from the
+// data the website ships in source today, so the API can serve it instead.
+// Bilingual content is always two columns, `<field>En` / `<field>Ar`.
 
 generator client {
   provider = "prisma-client-js"
@@ -11,4 +13,103 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+/// A bookable room type.
+model Room {
+  /// Stable key the site already uses for i18n lookups and nightly rates.
+  id                 String        @id
+  /// URL segment — the site's slug, kept exactly as it is there.
+  slug               String        @unique
+  nameEn             String
+  nameAr             String
+  taglineEn          String
+  taglineAr          String
+  descriptionEn      String
+  descriptionAr      String
+  tagsEn             String[]
+  tagsAr             String[]
+  /// Hero image path, relative to the site root.
+  image              String
+  /// Ordered gallery image paths, relative to the site root.
+  gallery            String[]
+  /// Nightly rate in the currency's minor unit (halalas for SAR). Never a float.
+  pricePerNightMinor Int
+  currency           String        @default("SAR")
+  position           Int
+  amenities          RoomAmenity[]
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@index([position])
+}
+
+/// A hotel amenity. `isCore` marks the set the site shows as "every room includes".
+model Amenity {
+  id        String        @id @default(cuid())
+  slug      String        @unique
+  nameEn    String
+  nameAr    String
+  icon      String
+  isCore    Boolean       @default(false)
+  position  Int
+  rooms     RoomAmenity[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([position])
+}
+
+/// Join table: which amenities each room includes.
+model RoomAmenity {
+  roomId    String
+  amenityId String
+  room      Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  amenity   Amenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, amenityId])
+  @@index([amenityId])
+}
+
+/// A nearby place shown on the attractions page.
+model Attraction {
+  id         String  @id @default(cuid())
+  slug       String  @unique
+  nameEn     String
+  nameAr     String
+  image      String
+  mapsUrl    String?
+  /// Distance from the hotel. The website does not state distances today, so
+  /// these stay null until someone supplies them.
+  distanceEn String?
+  distanceAr String?
+  position   Int
+
+  @@index([position])
+}
+
+/// A gallery section (interior/exterior, or one per room type).
+model GalleryCategory {
+  id        String         @id @default(cuid())
+  slug      String         @unique
+  nameEn    String
+  nameAr    String
+  position  Int
+  images    GalleryImage[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([position])
+}
+
+/// One image inside a gallery section.
+model GalleryImage {
+  id         String          @id @default(cuid())
+  categoryId String
+  category   GalleryCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  url        String
+  position   Int
+
+  @@unique([categoryId, url])
+  @@index([categoryId, position])
 }

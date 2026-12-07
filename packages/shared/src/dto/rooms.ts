@@ -1,7 +1,7 @@
-import type { Room } from '../domain/room.js'
+import type { RoomCatalogItem } from '../domain/catalog.js'
 
 export interface ListRoomsResponse {
-  rooms: Room[]
+  rooms: RoomCatalogItem[]
 }
 
 export interface GetRoomRequest {
@@ -10,5 +10,5 @@ export interface GetRoomRequest {
 }
 
 export interface GetRoomResponse {
-  room: Room
+  room: RoomCatalogItem
 }
